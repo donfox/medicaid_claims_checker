@@ -246,7 +246,7 @@ Decided 2026-11-20. The Python service sits at the top level beside the other tw
 ```
 medicaid_claims_checker/
 ├── phoenix_web/        Elixir: the web app (UI, database, uploads)
-├── rules_engine/     Haskell: the rules engine
+├── rules_engine/       Haskell: the rules engine
 ├── python_ml/          Python: ML training and the scoring service
 ├── mock_data/          shared test files
 ├── docs/               shared docs; model cards in docs/models/

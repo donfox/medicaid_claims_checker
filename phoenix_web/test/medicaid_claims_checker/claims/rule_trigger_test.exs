@@ -11,7 +11,7 @@ defmodule MedicaidClaimsChecker.Claims.RuleTriggerTest do
   4. Asserts the file is "evaluated" with a report flagged for review (the
      pipeline never marks a claim fraudulent; that is an analyst's decision)
 
-  The actual rule logic is covered by the Haskell unit tests.
+  The actual rule logic is covered by the rules engine's unit tests.
   These tests cover the Elixir pipeline side.
   """
 

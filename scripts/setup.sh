@@ -28,7 +28,7 @@ echo "✓ Prerequisites found"
 echo
 
 # Build the rules engine
-echo "Building Haskell DSL engine..."
+echo "Building the rules engine..."
 cd "$ROOT_DIR/rules_engine"
 stack build
 echo "✓ Rules engine built successfully"

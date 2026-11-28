@@ -3,7 +3,7 @@ defmodule MedicaidClaimsCheckerWeb.UseCaseCase do
   Test case for the frontend use-case tests in `test/use_cases/`.
 
   Each test uses the app as a person would: it uploads mock data files on
-  the home page (or enters rules on the Rules page), and the real Haskell
+  the home page (or enters rules on the Rules page), and the real rules
   engine evaluates them against the 21 seeded business rules. Expected
   results come from `mock_data/manifest.json`.
 

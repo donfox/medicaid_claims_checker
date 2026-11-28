@@ -27,11 +27,11 @@ fi
 echo "✓ Prerequisites found"
 echo
 
-# Build Haskell engine
+# Build the rules engine
 echo "Building Haskell DSL engine..."
 cd "$ROOT_DIR/rules_engine"
 stack build
-echo "✓ Haskell engine built successfully"
+echo "✓ Rules engine built successfully"
 echo
 
 # Install Phoenix dependencies

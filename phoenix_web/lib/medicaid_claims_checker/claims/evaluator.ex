@@ -1,7 +1,7 @@
 defmodule MedicaidClaimsChecker.Claims.Evaluator do
   @moduledoc """
   Headless claim evaluation engine. Runs NPPES pre-validation and then sends
-  claims to the Haskell rules engine for batch evaluation, storing results
+  claims to the rules engine for batch evaluation, storing results
   back into the database.
 
   Extracted from RuleLive.Index so it can be triggered both from the UI
@@ -39,7 +39,7 @@ defmodule MedicaidClaimsChecker.Claims.Evaluator do
   Steps:
     1. Gather the text of every active rule (Default and BA Rules)
     2. Check each claim's provider NPIs against NPPES
-    3. Send every claim to the Haskell rules engine, in chunks of 200; a
+    3. Send every claim to the rules engine, in chunks of 200; a
        claim that failed the NPPES check gets that rejection added to its
        report afterwards
     4. Store each report in `evaluation_report` (the claim in `json_output`

@@ -125,7 +125,7 @@ defmodule MedicaidClaimsChecker.Claims.EvaluatorTest do
   end
 
   describe "evaluate_batch/1 with rules and engine" do
-    test "evaluates claims via Haskell engine and stores results", %{bypass: bypass} do
+    test "evaluates claims via the rules engine and stores results", %{bypass: bypass} do
       create_rule!(
         "high_value_review",
         ~s|RULE high_value_review "Flag high-value claims" WHEN financial.claim_amount > 50000 THEN REQUIRE_REVIEW "High value";|
@@ -531,7 +531,7 @@ defmodule MedicaidClaimsChecker.Claims.EvaluatorTest do
   # These tests verify the complete ingest → normalize → evaluate → store path
   # for claims that previously failed due to schema mismatch.  Two things are
   # tested for each fixture:
-  #   1. The payload sent to the Haskell engine is correctly normalized
+  #   1. The payload sent to the rules engine is correctly normalized
   #      (i.e., the right fields are in the right places before evaluation).
   #   2. The end result is stored as "evaluated" / "LowRisk" (not flagged for review).
   # ---------------------------------------------------------------------------

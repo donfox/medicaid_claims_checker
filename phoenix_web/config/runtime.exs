@@ -32,7 +32,7 @@ config :medicaid_claims_checker,
 if config_env() == :prod and (System.get_env("RULE_ENGINE_SECRET") || "") == "" do
   raise """
   environment variable RULE_ENGINE_SECRET is missing or empty.
-  Set it to a securely random value shared with the Haskell rules engine.
+  Set it to a securely random value shared with the rules engine.
   """
 end
 

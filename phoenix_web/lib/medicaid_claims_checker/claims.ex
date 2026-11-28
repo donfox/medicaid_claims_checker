@@ -12,7 +12,7 @@ defmodule MedicaidClaimsChecker.Claims do
   `json_output`; HighRisk/CriticalRisk reports are counted as flagged for
   review. The engine recommends; it never marks a claim fraudulent.
 
-  Business rules (BA Rules) store DSL text sent to the Haskell engine.
+  Business rules (BA Rules) store DSL text sent to the rules engine.
   The rule catalogue is the registry of all rule names and types (Default,
   BA, ML). NPPES lookup validates provider NPIs against the local registry.
   """

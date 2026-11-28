@@ -1,6 +1,6 @@
 defmodule MedicaidClaimsChecker.Claims.IntegrationTest do
   @moduledoc """
-  Live integration tests that call the real Haskell engine at RULE_ENGINE_URL
+  Live integration tests that call the real rules engine at RULE_ENGINE_URL
   (default http://localhost:8080).
 
   These tests are tagged :integration and are excluded from `mix test` by default.
@@ -8,7 +8,7 @@ defmodule MedicaidClaimsChecker.Claims.IntegrationTest do
 
       mix test --include integration test/medicaid_claims_checker/claims/integration_test.exs
 
-  The Haskell engine must be running:
+  The rules engine must be running:
 
       cd rules_engine && cabal run medicaid-claims-dsl-server
 

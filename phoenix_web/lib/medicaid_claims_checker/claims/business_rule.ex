@@ -13,7 +13,7 @@ defmodule MedicaidClaimsChecker.Claims.BusinessRule do
      in the UI. A BA Rule is authored in the UI as free-form DSL text.
   2. On save, `changeset/2` validates and persists the text here.
   3. At evaluation time `Evaluator` sends the active rules' `rule_text`
-     (Default and BA alike) to the Haskell engine's `POST /api/batch-evaluate`,
+     (Default and BA alike) to the rules engine's `POST /api/batch-evaluate`,
      which parses and runs them on every request.
 
   Catalogue entries with no row here: the ML Models (no scoring service
@@ -30,7 +30,7 @@ defmodule MedicaidClaimsChecker.Claims.BusinessRule do
     # Must match the corresponding `rule_catalogue.name` exactly.
     field :name, :string
 
-    # Raw DSL text sent to the Haskell engine for parsing and evaluation.
+    # Raw DSL text sent to the rules engine for parsing and evaluation.
     field :rule_text, :string
 
     # When false the rule is skipped during evaluation (soft disable).

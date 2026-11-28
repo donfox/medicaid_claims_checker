@@ -5,7 +5,7 @@ defmodule MedicaidClaimsChecker.Claims.RuleCatalogue do
   The Rule Catalogue is the central registry of every rule known to the system.
   Each entry describes one rule but does NOT store its logic. A rule written
   in the DSL keeps its text in the `business_rules` table, joined by
-  matching `name`; the Haskell engine runs that text but holds no rules of
+  matching `name`; the rules engine runs that text but holds no rules of
   its own.
 
   ## Entry types

@@ -9,7 +9,7 @@
 #   rule_catalogue  - one row per rule the app knows about: its type
 #                     ("Default Rule", "BA Rule", "ML Model"), status and
 #                     UI flags. This is what the Rules page lists.
-#   business_rules  - the DSL text the Haskell engine runs. Only rules with
+#   business_rules  - the DSL text the rules engine runs. Only rules with
 #                     logic in the DSL have a row here (Default Rules and
 #                     BA Rules). ML Models have no row.
 #   At claim-check time Evaluator.gather_rules_text/0 joins the active
@@ -212,7 +212,7 @@ Repo.insert_all(
 
 # --- Default Rules: more catalogue entries ---
 # Catalogue entries only. The logic of each one is DSL text in
-# default_business_rules just below, not code in the Haskell engine.
+# default_business_rules just below, not code in the rules engine.
 
 new_default_rules = [
   %{

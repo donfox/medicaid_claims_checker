@@ -2,7 +2,7 @@
 # Copyright (c) 2024-2026 Don Fox. All rights reserved.
 #
 # Starts both services that make up the Medicaid Claims Checker system:
-#   1. Haskell rules engine      (port 8080)
+#   1. Rules engine             (port 8080)
 #   2. Phoenix frontend/API     (port 4000)
 #
 set -euo pipefail
@@ -44,7 +44,7 @@ Usage: scripts/start.sh [OPTIONS]
 Start the Medicaid Claims Checker system (both services)
 
 SERVICES:
-  Haskell rules engine      http://localhost:8080
+  Rules engine             http://localhost:8080
   Phoenix frontend/API     http://localhost:4000
 
 OPTIONS:

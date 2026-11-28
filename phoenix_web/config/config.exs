@@ -77,7 +77,7 @@ config :medicaid_claims_checker, MedicaidClaimsChecker.Scheduler,
 
 config :medicaid_claims_checker, Oban,
   repo: MedicaidClaimsChecker.Repo,
-  # One batch per CPU core, matching the Haskell engine's worker pool, so
+  # One batch per CPU core, matching the rules engine's worker pool, so
   # Phoenix never issues more concurrent batch-evaluate calls than the engine
   # can serve; and at most ten, because the engine's rate limit (1000 requests
   # a minute from this app's one address) is sized for ten 15,000-claim

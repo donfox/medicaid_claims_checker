@@ -49,7 +49,7 @@ SERVICES:
 
 OPTIONS:
   --install      Install/update dependencies before starting
-  --backend      Start only the Haskell backend (port 8080)
+  --backend      Start only the rules engine (port 8080)
   --frontend     Start only the Phoenix frontend (port 4000)
   --foreground   Run in foreground (no background logging)
   -h, --help     Show this help message
@@ -90,7 +90,7 @@ mkdir -p "$LOG_DIR"
 cleanup() {
   echo ""
   echo "Stopping services..."
-  [[ -n "$BACKEND_PID" ]] && kill "$BACKEND_PID" 2>/dev/null && echo "  Stopped Haskell backend (PID $BACKEND_PID)" || true
+  [[ -n "$BACKEND_PID" ]] && kill "$BACKEND_PID" 2>/dev/null && echo "  Stopped the rules engine (PID $BACKEND_PID)" || true
   [[ -n "$FRONTEND_PID" ]] && kill "$FRONTEND_PID" 2>/dev/null && echo "  Stopped Phoenix frontend (PID $FRONTEND_PID)" || true
 }
 trap cleanup EXIT INT TERM
@@ -138,13 +138,13 @@ start_backend() {
   export RULE_ENGINE_SECRET
   # Without RULE_ENGINE_TLS_CERT/KEY the engine serves plain HTTP on
   # 127.0.0.1 only. See rules_engine/README.md for serving it to another host.
-  echo "Building Haskell backend..."
+  echo "Building the rules engine..."
   stack build 2>&1 | grep -E "^(Building|Linking|Error|Warning:|medicaid-claims)" || true
   if [[ $FOREGROUND -eq 1 ]]; then
-    echo "Starting Haskell backend on port 8080 (foreground)..."
+    echo "Starting the rules engine on port 8080 (foreground)..."
     exec stack exec medicaid-claims-dsl-server
   else
-    echo "Starting Haskell backend on port 8080..."
+    echo "Starting the rules engine on port 8080..."
     stack exec medicaid-claims-dsl-server >"$BACKEND_LOG" 2>&1 &
     BACKEND_PID=$!
   fi
@@ -169,7 +169,7 @@ if [[ $RUN_INSTALL -eq 1 ]]; then
 fi
 
 # Free ports automatically
-[[ $RUN_BACKEND -eq 1 ]] && free_port 8080 "Haskell backend"
+[[ $RUN_BACKEND -eq 1 ]] && free_port 8080 "rules engine"
 [[ $RUN_FRONTEND -eq 1 ]] && free_port 4000 "Phoenix frontend"
 
 # Run migrations
@@ -187,7 +187,7 @@ if [[ $FOREGROUND -eq 0 ]]; then
   echo "=========================================="
   echo ""
   echo "Services:"
-  [[ -n "$BACKEND_PID" ]] && echo "  • Haskell backend:   PID $BACKEND_PID  →  http://localhost:8080"
+  [[ -n "$BACKEND_PID" ]] && echo "  • Rules engine:      PID $BACKEND_PID  →  http://localhost:8080"
   [[ -n "$FRONTEND_PID" ]] && echo "  • Phoenix frontend:  PID $FRONTEND_PID  →  http://localhost:4000"
   echo ""
   echo "Logs:"

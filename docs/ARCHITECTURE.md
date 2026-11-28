@@ -8,7 +8,7 @@ The platform has two runtime services:
 
 - **Phoenix LiveView app** on port `4000`  
   Handles the user interface, persistence, batch workflow, scheduling, and orchestration.
-- **Haskell DSL engine** on port `8080`  
+- **Rules engine** on port `8080`  
   Parses rules, evaluates claims, and returns deterministic rule results: recommendations for a business analyst (BA), who decides.
 
 In normal operation, the Phoenix app sends rule text plus claim payloads to the rules engine over HTTP using JSON.
@@ -88,8 +88,8 @@ Syntax, MLClient, ListenConfig, Middleware → nothing in the engine
 1. `Evaluator` collects the text of every active rule (Default and BA Rules) and the translated `edi_files` for the batch.
 2. Before rule evaluation, `Claims.validate_claim_providers/1` checks each claim's provider NPI against `nppes_providers`.
 3. An NPI that fails the check (not in the registry, deactivated, not yet issued, or dropped from the registry on the service date) generates an `NPPESProviderLookup` rejection finding. The claim is still sent to the engine.
-4. Claims are chunked into groups of `200` and sent to the Haskell `/api/batch-evaluate` endpoint sequentially with `Enum.reduce_while`.
-5. NPPES findings are merged into each Haskell result, and any NPI rejection forces `overallRisk` to `CriticalRisk`.
+4. Claims are chunked into groups of `200` and sent to the rules engine's `/api/batch-evaluate` endpoint sequentially with `Enum.reduce_while`.
+5. NPPES findings are merged into each result from the rules engine, and any NPI rejection forces `overallRisk` to `CriticalRisk`.
 6. Results are written back to `edi_files` with status `evaluated`. A claim the engine returned an error for instead of a report (such as a 30-second timeout) gets status `not_assessed` and the error message: its rules were not checked, so it is never shown or counted as clean. The batch status is updated to `completed` or `failed`.
 7. Phoenix PubSub broadcasts `batch_completed` or `batch_failed` to the LiveView UI.
 
@@ -109,7 +109,7 @@ These are active design and implementation constraints, not future goals:
 - DSL rules are the deterministic policy source of truth.
 - Rules always run against the claim as JSON: X12 files are converted first. The app uses only `/api/batch-evaluate`, so the ML path (`/api/evaluate`) is never used by the app.
 - `/api/batch-evaluate` reparses rules on every request; there is no rule cache.
-- Batch evaluation uses a hardcoded chunk size of `200` claims per Haskell request, and a batch may hold at most 15,000 claims.
+- Batch evaluation uses a hardcoded chunk size of `200` claims per rules engine request, and a batch may hold at most 15,000 claims.
 - The engine accepts 1,000 requests a minute per client IP by default (`ENGINE_RATE_LIMIT`). All of Phoenix's requests share one address; a rate-limited (429) chunk is sent again after the engine's `Retry-After` time, up to three times, before the batch fails.
 - NPPES data is refreshed on an interval, so claims evaluated between refreshes use the most recently imported snapshot.
 - Without a TLS certificate the engine listens on loopback only; serving it to another host requires HTTPS (see `rules_engine/README.md`, "Listening and TLS").

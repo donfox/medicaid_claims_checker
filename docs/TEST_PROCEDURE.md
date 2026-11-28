@@ -71,7 +71,7 @@ curl -s http://localhost:4000/api/health
 
 **Pass criterion:**
 
-- Haskell returns `{"status":"healthy"}`
+- The rules engine returns `{"status":"healthy"}`
 - Phoenix returns HTTP `200`
 
 ## 4. Run the Use-Case Tests

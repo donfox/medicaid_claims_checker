@@ -11,7 +11,7 @@ The platform has two runtime services:
 - **Haskell DSL engine** on port `8080`  
   Parses rules, evaluates claims, and returns deterministic rule results: recommendations for a business analyst (BA), who decides.
 
-In normal operation, the Phoenix app sends rule text plus claim payloads to the Haskell engine over HTTP using JSON.
+In normal operation, the Phoenix app sends rule text plus claim payloads to the rules engine over HTTP using JSON.
 
 ## Engine API and Modules
 

@@ -58,7 +58,7 @@ These came up as ML ideas but follow fixed published tables or simple thresholds
 
 ## Why Python
 
-Decided 2026-11-20. Training and the scoring service are written in Python; the Haskell engine calls the service through `ML_SCORER_URL` as it does now, and Phoenix stays as it is.
+Decided 2026-11-20. Training and the scoring service are written in Python; the rules engine calls the service through `ML_SCORER_URL` as it does now, and Phoenix stays as it is.
 
 Python was compared with the two languages already in the app, against what these ten models need:
 

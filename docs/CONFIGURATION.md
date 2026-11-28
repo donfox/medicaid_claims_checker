@@ -10,7 +10,7 @@ setting: `scripts/start.sh` and the development config supply working defaults.
 |---|---|---|
 | `RULE_ENGINE_SECRET` | `dev-secret-change-in-production` in development (set by `scripts/start.sh` and `config/runtime.exs`) | The shared secret Phoenix sends to the engine as a Bearer token. Both services must have the same value. The engine refuses every request except `/api/health` when it is unset; a production Phoenix will not start without it. |
 
-## Haskell engine
+## Rules engine
 
 All read once, at startup, by `rules_engine/app/Main.hs` (the ML settings
 through `loadEngineConfig` in `src/Claims/Pipeline.hs`). Restart the engine

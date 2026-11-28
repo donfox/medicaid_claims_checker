@@ -1,6 +1,6 @@
 # Medicaid Claims Checker Web App
 
-Phoenix LiveView application: the user interface, and behind it claim ingestion, the database, scheduling, rule management and batch evaluation. It calls the Haskell engine to check claims against the rules.
+Phoenix LiveView application: the user interface, and behind it claim ingestion, the database, scheduling, rule management and batch evaluation. It calls the rules engine to check claims against the rules.
 
 ## Where the code is
 
@@ -72,7 +72,7 @@ flowchart TD
         RULES{"Any active rules?"}
         NPPES["Check each claim's provider NPIs<br/>against the NPPES registry"]
         SEND["Send the rule text and claims<br/>200 claims per request"]
-        ENG[["Haskell rule engine<br/>see rules_engine/README.md"]]
+        ENG[["Rules engine<br/>see rules_engine/README.md"]]
         OK{"A report back<br/>for every claim?"}
         STORE["For each claim: add any NPPES rejection,<br/>add the weighted score, save the report,<br/>mark the claim <i>evaluated</i>"]
     end
@@ -167,7 +167,7 @@ See [docs/DATABASE_ERD.md](../docs/DATABASE_ERD.md): every table, its columns an
 
 ## Backend Integration
 
-The app calls the Haskell engine with Req, through `lib/medicaid_claims_checker/claims/engine_client.ex`, at `RULE_ENGINE_URL` (default `http://localhost:8080`; see [docs/CONFIGURATION.md](../docs/CONFIGURATION.md)).
+The app calls the rules engine with Req, through `lib/medicaid_claims_checker/claims/engine_client.ex`, at `RULE_ENGINE_URL` (default `http://localhost:8080`; see [docs/CONFIGURATION.md](../docs/CONFIGURATION.md)).
 
 | Endpoint | Method | Purpose |
 |---|---|---|

@@ -142,7 +142,7 @@ Additional integration endpoints (batch submission, findings retrieval) will be 
 | Component | Technology |
 |---|---|
 | Web application | Elixir / Phoenix LiveView |
-| Rule evaluation engine | Haskell (deterministic DSL evaluator) |
+| Rules engine | Haskell (deterministic DSL evaluator) |
 | Database | PostgreSQL |
 | Job processing | Oban (Postgres-backed job queue) |
 | Scheduling | Quantum (cron-based scheduler) |

@@ -75,7 +75,7 @@ These are not environment variables; they live in `phoenix_web/config/`.
 
 Phoenix to engine is covered above: plain HTTP only on the same machine, HTTPS otherwise. When the engine runs on its own host, also firewall its port so only the Phoenix host can reach it; the engine checks the shared secret but keeps no list of allowed clients.
 
-Phoenix sends the engine full claims, patient details included, and the shared secret. Phoenix checks the form of `RULE_ENGINE_URL` but cannot tell a wrong `https://` host from the right one, so a mistaken value would send that data elsewhere. To guard against this, give the engine a certificate from an internal CA and set `RULE_ENGINE_CA_CERT` to that CA. Phoenix then trusts only that CA, so a connection to any other host fails before anything is sent. With `RULE_ENGINE_CA_CERT` unset, any server with a publicly trusted certificate is accepted. The startup log line `Rule engine: ...` shows the address in use and which of the two applies.
+Phoenix sends the engine full claims, patient details included, and the shared secret. Phoenix checks the form of `RULE_ENGINE_URL` but cannot tell a wrong `https://` host from the right one, so a mistaken value would send that data elsewhere. To guard against this, give the engine a certificate from an internal CA and set `RULE_ENGINE_CA_CERT` to that CA. Phoenix then trusts only that CA, so a connection to any other host fails before anything is sent. With `RULE_ENGINE_CA_CERT` unset, any server with a publicly trusted certificate is accepted. The startup log line `Rules engine: ...` shows the address in use and which of the two applies.
 
 Two other connections are left to the deployment:
 

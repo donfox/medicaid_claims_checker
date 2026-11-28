@@ -1,5 +1,5 @@
 defmodule MedicaidClaimsCheckerWeb.FetchSourceLive.NotAssessedTest do
-  # A claim the rule engine could not check (e.g. it timed out) is shown as
+  # A claim the rules engine could not check (e.g. it timed out) is shown as
   # not assessed in Jobs History: never CLEAN, never "claim is clean".
   use MedicaidClaimsCheckerWeb.ConnCase, async: true
 

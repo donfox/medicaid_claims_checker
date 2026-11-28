@@ -284,7 +284,7 @@ defmodule MedicaidClaimsChecker.Claims.EvaluatorTest do
       log = ExUnit.CaptureLog.capture_log(fn -> Evaluator.evaluate_batch(batch) end)
 
       assert :counters.get(calls, 1) == 2
-      assert log =~ "Rule engine rate limit reached; sending the chunk again"
+      assert log =~ "Rules engine rate limit reached; sending the chunk again"
       assert Claims.get_batch_by_batch_id(batch.batch_id).status == "completed"
       assert hd(Claims.list_files_for_batch(batch.id)).status == "evaluated"
     end

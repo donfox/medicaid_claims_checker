@@ -16,7 +16,7 @@ Medicaid Claims Checker is one of three independent healthcare-related projects 
 
 The project has two editions, each a stage in its progression.
 
-- **Edition 1: the teaching edition.** Built as a pedagogical example for discussion with interns: a rule engine and a web interface small enough to read end to end. It is preserved as completed and does not change. In Edition 1, claims the engine rated High or Critical risk, and claims whose provider failed the NPPES check, were labelled fraudulent automatically, a simplification suited to teaching.
+- **Edition 1: the teaching edition.** Built as a pedagogical example for discussion with interns: a rules engine and a web interface small enough to read end to end. It is preserved as completed and does not change. In Edition 1, claims the engine rated High or Critical risk, and claims whose provider failed the NPPES check, were labelled fraudulent automatically, a simplification suited to teaching.
 - **Edition 2: the production-ready prototype** (the current version, in active development). It takes the same ideas to the standard a real deployment would need: authentication and optional TLS between the web app and the engine, rate limiting, user accounts with administrator roles, duplicate-submission checks, X12 envelope validation, a full NPI registry checked as of each service date, and automated test suites. It is built on one principle: the system recommends and a named business analyst (BA) decides. Rule results, NPPES checks and optional ML risk scores are evidence for a BA and never a fraud determination. A planned AI assistant will advise the BA in the same way (see [Roadmap](#roadmap)). It is still a prototype, run on synthetic data, not a live claims adjudication or payment system.
 
 Each edition is a Git tag; `main` always holds the latest edition. To look at Edition 1:
@@ -50,14 +50,14 @@ You need [Haskell Stack](https://docs.haskellstack.org/), [Elixir](https://elixi
 More on each part:
 
 - [The web app](phoenix_web/README.md): where the code is, and a flowchart of how a batch of claims is processed
-- [The rule engine](rules_engine/README.md): its modules, its API, and a flowchart of how it checks claims
+- [The rules engine](rules_engine/README.md): its modules, its API, and a flowchart of how it checks claims
 - [Test data](mock_data/README.md): every test file, by use case
 
 ## Documentation
 
 How it works:
 
-- [Architecture](docs/ARCHITECTURE.md): how the web app and the rule engine fit together, the engine's API and call structure, and how claims flow through the system
+- [Architecture](docs/ARCHITECTURE.md): how the web app and the rules engine fit together, the engine's API and call structure, and how claims flow through the system
 - [Database](docs/DATABASE_ERD.md): every database table, its columns and how they relate
 - [Rule syntax](docs/SYNTAX_GUIDE.md): writing business rules in the rule language
 

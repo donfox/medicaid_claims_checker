@@ -1,6 +1,6 @@
 defmodule MedicaidClaimsChecker.Claims.EngineClient do
   @moduledoc """
-  HTTP calls to the Haskell rule engine.
+  HTTP calls to the Haskell rules engine.
 
   The engine URL comes from `RULE_ENGINE_URL` (default `http://localhost:8080`).
   When the engine runs on another host it serves HTTPS; if its certificate is
@@ -111,7 +111,7 @@ defmodule MedicaidClaimsChecker.Claims.EngineClient do
       end
 
     host = if String.contains?(uri.host || "", ":"), do: "[#{uri.host}]", else: uri.host
-    "Rule engine: #{uri.scheme}://#{host}:#{uri.port} (#{tls})"
+    "Rules engine: #{uri.scheme}://#{host}:#{uri.port} (#{tls})"
   end
 
   @doc false

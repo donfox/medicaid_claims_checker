@@ -1,7 +1,7 @@
 # Runs every generated file in mock_data/ (the files listed in its
 # manifest.json) through the same steps as a manual upload (zip extraction,
 # transaction-set and claim splitting, X12 conversion, normalization), then
-# the NPPES check and the rule engine with the active business rules from the
+# the NPPES check and the rules engine with the active business rules from the
 # dev database, and compares the outcome with the manifest.
 #
 # It uses the Phoenix app's own parsing code, so run it with mix from

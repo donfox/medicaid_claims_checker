@@ -60,7 +60,7 @@ main = do
     Right n -> pure n
     Left err -> hPutStrLn stderr ("Engine not started: " ++ err) >> exitFailure
   let scheme = maybe "http" (const "https") (lcTls config)
-  putStrLn $ "Starting Medicaid Claims Checker rule engine on " ++ scheme ++ "://" ++ lcHost config ++ ":" ++ show (lcPort config) ++ "..."
+  putStrLn $ "Starting Medicaid Claims Checker rules engine on " ++ scheme ++ "://" ++ lcHost config ++ ":" ++ show (lcPort config) ++ "..."
   numCaps <- getNumCapabilities
   let workerCount = max 1 numCaps
   sem <- newQSem workerCount

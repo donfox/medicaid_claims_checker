@@ -122,7 +122,7 @@ defmodule MedicaidClaimsCheckerWeb.RuleLive.SaveRuleTest do
 
     {_view, html} = submit(conn, "RateLimited")
 
-    assert html =~ "The redundancy check could not run (the rule engine answered HTTP 429)"
+    assert html =~ "The redundancy check could not run (the rules engine answered HTTP 429)"
     assert Claims.get_business_rule_by_name("RateLimited").active
     assert entry("RateLimited").entry_type == "BA Rule"
   end

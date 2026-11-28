@@ -99,7 +99,7 @@ defmodule Samples do
   def provider!(key), do: Map.fetch!(@providers, key)
 
   @doc """
-  One claim in the rule engine's field layout.
+  One claim in the rules engine's field layout.
 
   opts: :type ("837P", "837I" or "837D"), :pos, :facility, :frequency, :tenure,
   :taxonomy (false = missing), :auth (nil = none), :dx, :lines, :patient

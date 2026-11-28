@@ -1,7 +1,7 @@
 defmodule MedicaidClaimsChecker.Claims.Evaluator do
   @moduledoc """
   Headless claim evaluation engine. Runs NPPES pre-validation and then sends
-  claims to the Haskell rule engine for batch evaluation, storing results
+  claims to the Haskell rules engine for batch evaluation, storing results
   back into the database.
 
   Extracted from RuleLive.Index so it can be triggered both from the UI
@@ -39,7 +39,7 @@ defmodule MedicaidClaimsChecker.Claims.Evaluator do
   Steps:
     1. Gather the text of every active rule (Default and BA Rules)
     2. Check each claim's provider NPIs against NPPES
-    3. Send every claim to the Haskell rule engine, in chunks of 200; a
+    3. Send every claim to the Haskell rules engine, in chunks of 200; a
        claim that failed the NPPES check gets that rejection added to its
        report afterwards
     4. Store each report in `evaluation_report` (the claim in `json_output`
@@ -173,7 +173,7 @@ defmodule MedicaidClaimsChecker.Claims.Evaluator do
         wait_ms = rate_limit_wait_ms(resp)
 
         Logger.warning(
-          "Rule engine rate limit reached; sending the chunk again in #{div(wait_ms, 1000)} s " <>
+          "Rules engine rate limit reached; sending the chunk again in #{div(wait_ms, 1000)} s " <>
             "(#{retries_left} #{if retries_left == 1, do: "retry", else: "retries"} left)"
         )
 
@@ -255,7 +255,7 @@ defmodule MedicaidClaimsChecker.Claims.Evaluator do
     message =
       case result do
         %{"error" => error} when is_binary(error) and error != "" -> error
-        _ -> "the rule engine returned no report for this claim"
+        _ -> "the rules engine returned no report for this claim"
       end
 
     reason =

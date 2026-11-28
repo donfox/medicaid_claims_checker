@@ -663,16 +663,16 @@ defmodule MedicaidClaimsCheckerWeb.RuleLive.Index do
           case Jason.decode(resp_body) do
             {:ok, %{"success" => true, "matches" => matches}} -> {:ok, matches}
             {:ok, %{"success" => false, "error" => err}} -> {:unavailable, to_string(err)}
-            _ -> {:unavailable, "unexpected reply from the rule engine"}
+            _ -> {:unavailable, "unexpected reply from the rules engine"}
           end
 
         # Any other reply (rate limit, wrong secret, engine error) or no
         # reply: the check couldn't run. It never blocks a save.
         {:ok, %{status: status}} ->
-          {:unavailable, "the rule engine answered HTTP #{status}"}
+          {:unavailable, "the rules engine answered HTTP #{status}"}
 
         {:error, _err} ->
-          {:unavailable, "the rule engine could not be reached"}
+          {:unavailable, "the rules engine could not be reached"}
       end
     end
   end

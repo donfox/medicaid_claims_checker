@@ -7,7 +7,7 @@ defmodule MedicaidClaimsChecker.Claims.EdiFile do
     field :file_path, :string
     # The translated claim, as ingested. Never overwritten by evaluation.
     field :json_output, :map
-    # The rule engine's report for the most recent evaluation (advisory).
+    # The rules engine's report for the most recent evaluation (advisory).
     field :evaluation_report, :map
     # SHA-256 of the claim without its X12 envelope (Claims.Fingerprint).
     field :claim_fingerprint, :string

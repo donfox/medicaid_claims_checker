@@ -1020,7 +1020,7 @@
                                     <% else %>
                                     <%= if batch.status == "failed" and file.status == "translated" do %>
                                       <div class="bg-gray-50 border border-gray-200 rounded-lg p-3">
-                                        <span class="text-sm font-medium text-gray-600">Evaluation did not run — rule engine was unavailable when this batch was processed.</span>
+                                        <span class="text-sm font-medium text-gray-600">Evaluation did not run — rules engine was unavailable when this batch was processed.</span>
                                       </div>
                                     <% else %>
                                       <%= if file.not_checked == [] do %>

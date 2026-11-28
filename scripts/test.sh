@@ -3,7 +3,7 @@
 #
 # Runs the frontend use-case tests (phoenix_web/test/use_cases/): every
 # mock_data file uploaded through the real Upload and Rules pages and
-# evaluated by the real rule engine.
+# evaluated by the real rules engine.
 #
 #   scripts/test.sh            every use case
 #   scripts/test.sh R5 N7      only these use cases
@@ -39,7 +39,7 @@ if nc -z 127.0.0.1 "$ENGINE_PORT" 2>/dev/null; then
 fi
 
 mkdir -p "$LOG_DIR"
-echo "Building the rule engine..."
+echo "Building the rules engine..."
 (cd "$ROOT_DIR/rules_engine" && stack build 2>&1 | grep -E "^(Error|.*error)" || true)
 
 # The tests can make more than the engine's default 1000 requests a minute.

@@ -113,7 +113,7 @@ free_port() {
 
 # Dependency installation
 ensure_backend_deps() {
-  cd "$ROOT_DIR/haskell_engine"
+  cd "$ROOT_DIR/rules_engine"
   echo "Installing Haskell dependencies..."
   stack build --only-dependencies --fast
 }
@@ -133,11 +133,11 @@ run_migrations() {
 
 # Service starters
 start_backend() {
-  cd "$ROOT_DIR/haskell_engine"
+  cd "$ROOT_DIR/rules_engine"
   : "${RULE_ENGINE_SECRET:=dev-secret-change-in-production}"
   export RULE_ENGINE_SECRET
   # Without RULE_ENGINE_TLS_CERT/KEY the engine serves plain HTTP on
-  # 127.0.0.1 only. See haskell_engine/README.md for serving it to another host.
+  # 127.0.0.1 only. See rules_engine/README.md for serving it to another host.
   echo "Building Haskell backend..."
   stack build 2>&1 | grep -E "^(Building|Linking|Error|Warning:|medicaid-claims)" || true
   if [[ $FOREGROUND -eq 1 ]]; then

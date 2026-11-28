@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Generate a development CA and an engine certificate signed by it, in
-# haskell_engine/priv/tls/:
+# rules_engine/priv/tls/:
 #
 #   ca.pem             give to Phoenix as RULE_ENGINE_CA_CERT
 #   cert.pem, key.pem  give to the engine as RULE_ENGINE_TLS_CERT / _KEY
@@ -44,4 +44,4 @@ openssl x509 -req -in "$tmp/engine.csr" -CA "$dir/ca.pem" -CAkey "$tmp/ca.key" \
   -extfile "$tmp/ext.cnf" 2>/dev/null
 chmod 600 "$dir/key.pem"
 
-echo "Wrote haskell_engine/priv/tls/{ca,cert,key}.pem for $san"
+echo "Wrote rules_engine/priv/tls/{ca,cert,key}.pem for $san"

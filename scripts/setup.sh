@@ -29,7 +29,7 @@ echo
 
 # Build Haskell engine
 echo "Building Haskell DSL engine..."
-cd "$ROOT_DIR/haskell_engine"
+cd "$ROOT_DIR/rules_engine"
 stack build
 echo "✓ Haskell engine built successfully"
 echo

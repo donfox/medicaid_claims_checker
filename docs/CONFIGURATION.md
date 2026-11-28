@@ -12,7 +12,7 @@ setting: `scripts/start.sh` and the development config supply working defaults.
 
 ## Haskell engine
 
-All read once, at startup, by `haskell_engine/app/Main.hs` (the ML settings
+All read once, at startup, by `rules_engine/app/Main.hs` (the ML settings
 through `loadEngineConfig` in `src/Claims/Pipeline.hs`). Restart the engine
 after changing any of them.
 
@@ -20,7 +20,7 @@ after changing any of them.
 |---|---|---|
 | `ENGINE_HOST` | `127.0.0.1` | Address to listen on. Without TLS only a loopback address is allowed. |
 | `ENGINE_PORT` | `8080` | Port to listen on. |
-| `RULE_ENGINE_TLS_CERT`, `RULE_ENGINE_TLS_KEY` | unset | Certificate and key files. With both set the engine serves HTTPS and may listen on any address. See [haskell_engine/README.md](../haskell_engine/README.md#listening-and-tls); `haskell_engine/gen-dev-tls.sh` makes a development certificate. |
+| `RULE_ENGINE_TLS_CERT`, `RULE_ENGINE_TLS_KEY` | unset | Certificate and key files. With both set the engine serves HTTPS and may listen on any address. See [rules_engine/README.md](../rules_engine/README.md#listening-and-tls); `rules_engine/gen-dev-tls.sh` makes a development certificate. |
 | `ENGINE_RATE_LIMIT` | `1000` | Most requests one client IP may make per 60 seconds; `/api/health` is not counted. All of Phoenix's requests come from one address; 1000 covers ten 15,000-claim batches at once. When the limit is reached, Phoenix waits the engine's `Retry-After` time and sends the chunk again, up to three times. `scripts/test.sh` raises it for its own engine. |
 | `ML_SCORER_URL` | unset | The ML scoring service `/api/evaluate` calls. Unset, a fixed stand-in score is used. Must be `https://`; private and cloud-metadata addresses are refused. |
 | `ML_TIMEOUT_MS` | `120` | How long to wait for the scorer, in milliseconds. Too short for a real model service; raise it when one is added. |

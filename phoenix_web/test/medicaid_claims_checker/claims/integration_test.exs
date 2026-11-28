@@ -10,7 +10,7 @@ defmodule MedicaidClaimsChecker.Claims.IntegrationTest do
 
   The Haskell engine must be running:
 
-      cd haskell_engine && cabal run medicaid-claims-dsl-server
+      cd rules_engine && cabal run medicaid-claims-dsl-server
 
   Tests verify end-to-end: ingest → evaluate → result stored correctly.
   """

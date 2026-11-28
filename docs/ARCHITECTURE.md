@@ -16,8 +16,8 @@ In normal operation, the Phoenix app sends rule text plus claim payloads to the 
 ## Engine API and Modules
 
 The engine's endpoints are listed in
-[haskell_engine/README.md](../haskell_engine/README.md#api-endpoints), and its
-modules in the same file's [Module Overview](../haskell_engine/README.md#module-overview).
+[rules_engine/README.md](../rules_engine/README.md#api-endpoints), and its
+modules in the same file's [Module Overview](../rules_engine/README.md#module-overview).
 Phoenix calls only `/api/parse-rule`, `/api/batch-evaluate` and
 `/api/check-redundancy`; `/api/evaluate`, the one claim path that calls the ML
 scorer, is used only by direct API calls and tests.
@@ -112,7 +112,7 @@ These are active design and implementation constraints, not future goals:
 - Batch evaluation uses a hardcoded chunk size of `200` claims per Haskell request, and a batch may hold at most 15,000 claims.
 - The engine accepts 1,000 requests a minute per client IP by default (`ENGINE_RATE_LIMIT`). All of Phoenix's requests share one address; a rate-limited (429) chunk is sent again after the engine's `Retry-After` time, up to three times, before the batch fails.
 - NPPES data is refreshed on an interval, so claims evaluated between refreshes use the most recently imported snapshot.
-- Without a TLS certificate the engine listens on loopback only; serving it to another host requires HTTPS (see `haskell_engine/README.md`, "Listening and TLS").
+- Without a TLS certificate the engine listens on loopback only; serving it to another host requires HTTPS (see `rules_engine/README.md`, "Listening and TLS").
 
 ## Concurrency Model
 

@@ -40,7 +40,7 @@ Tests mirror this layout: `test/Claims/<Module>Spec.hs` tests `src/Claims/<Modul
 
 ## Building
 
-Run from the `haskell_engine` directory:
+Run from the `rules_engine` directory:
 
 ```bash
 stack build
@@ -49,12 +49,12 @@ stack build
 From repository root, equivalent:
 
 ```bash
-stack --stack-yaml haskell_engine/stack.yaml build
+stack --stack-yaml rules_engine/stack.yaml build
 ```
 
 ## Testing
 
-Run from the `haskell_engine` directory:
+Run from the `rules_engine` directory:
 
 ```bash
 stack test
@@ -74,7 +74,7 @@ end-to-end tests, which send every test claim to a real engine:
 
 ## Running
 
-Run from the `haskell_engine` directory:
+Run from the `rules_engine` directory:
 
 ```bash
 stack run
@@ -83,7 +83,7 @@ stack run
 From repository root, equivalent:
 
 ```bash
-stack --stack-yaml haskell_engine/stack.yaml run
+stack --stack-yaml rules_engine/stack.yaml run
 ```
 
 The server starts on `http://127.0.0.1:8080`. Every request except

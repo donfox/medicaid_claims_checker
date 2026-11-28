@@ -20,7 +20,7 @@ defmodule MedicaidClaimsChecker.Claims.Evaluator do
   # address: the cap leaves room for ten such batches at once plus Rules page
   # calls, and the batch_evaluation queue runs at most ten (config.exs). A 429
   # is retried after a wait (post_chunk/2). Revisit it if the chunk size, the
-  # queue limit or the engine's rate limit (haskell_engine/app/Middleware.hs)
+  # queue limit or the engine's rate limit (rules_engine/app/Middleware.hs)
   # changes.
   @max_batch_claims 15_000
 
@@ -397,7 +397,7 @@ defmodule MedicaidClaimsChecker.Claims.Evaluator do
 
   # The engine writes the summary before the NPPES finding is added, so it is
   # rewritten from the merged counts, in the engine's wording
-  # (generateSummary in haskell_engine/src/Claims/Evaluator.hs).
+  # (generateSummary in rules_engine/src/Claims/Evaluator.hs).
   defp report_summary(total, matched, undecided, risk) do
     not_checked = if undecided > 0, do: ", #{undecided} not checked (missing data). ", else: ". "
     "Evaluated #{total} rules, #{matched} matched#{not_checked}Overall risk: #{risk}"

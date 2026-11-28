@@ -47,7 +47,7 @@ Two folders under `test/` have no match in `lib/`:
 From files arriving to results on the upload page. GitHub draws the chart
 below; in VS Code, the markdown preview needs the *Markdown Preview Mermaid
 Support* extension. What the rule engine does with the claims is charted in
-[haskell_engine/README.md](../haskell_engine/README.md#how-the-engine-checks-a-batch-of-claims).
+[rules_engine/README.md](../rules_engine/README.md#how-the-engine-checks-a-batch-of-claims).
 
 ```mermaid
 flowchart TD
@@ -72,7 +72,7 @@ flowchart TD
         RULES{"Any active rules?"}
         NPPES["Check each claim's provider NPIs<br/>against the NPPES registry"]
         SEND["Send the rule text and claims<br/>200 claims per request"]
-        ENG[["Haskell rule engine<br/>see haskell_engine/README.md"]]
+        ENG[["Haskell rule engine<br/>see rules_engine/README.md"]]
         OK{"A report back<br/>for every claim?"}
         STORE["For each claim: add any NPPES rejection,<br/>add the weighted score, save the report,<br/>mark the claim <i>evaluated</i>"]
     end

@@ -2,7 +2,7 @@ defmodule MedicaidClaimsChecker.Claims.PayloadBuilder do
   @moduledoc """
   Builds the JSON request body for the engine's `/api/batch-evaluate`:
   the rule text and the claims, the only two fields that endpoint reads
-  (`BatchEvaluateRequest` in haskell_engine/app/Routes.hs).
+  (`BatchEvaluateRequest` in rules_engine/app/Routes.hs).
   `Claims.Evaluator` uses it.
 
   Every claim, X12 or JSON, passes through here on its way to the engine,

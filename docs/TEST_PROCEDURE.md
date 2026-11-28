@@ -21,7 +21,7 @@ These tests do not require both services to be running.
 ### Haskell
 
 ```bash
-cd haskell_engine
+cd rules_engine
 stack test
 ```
 
@@ -32,7 +32,7 @@ checks that every rule in `test/fixtures/valid_rules.dsl` parses and every rule 
 Alternative:
 
 ```bash
-cd haskell_engine
+cd rules_engine
 cabal test --test-show-details=direct
 ```
 
@@ -58,7 +58,7 @@ scripts/start.sh -f
 Or run each service separately:
 
 ```bash
-cd haskell_engine && stack run
+cd rules_engine && stack run
 cd phoenix_web && mix phx.server
 ```
 

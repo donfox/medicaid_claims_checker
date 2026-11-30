@@ -4,7 +4,7 @@ defmodule MedicaidClaimsCheckerWeb.UseCases.PRulesPageTest do
 
   import Ecto.Query
 
-  alias MedicaidClaimsChecker.{MockData, Repo}
+  alias MedicaidClaimsChecker.{TestData, Repo}
   alias MedicaidClaimsChecker.Claims.BusinessRule
 
   # P2's claims, evaluated against redundancy_levels.dsl.
@@ -23,7 +23,7 @@ defmodule MedicaidClaimsCheckerWeb.UseCases.PRulesPageTest do
   # "-- Level N" comment just above the rule (nil if none).
   defp rules_in(rel) do
     rel
-    |> MockData.read!()
+    |> TestData.read!()
     |> String.split("\n")
     |> Enum.reduce({[], nil, nil}, fn line, {rules, level, current} ->
       cond do

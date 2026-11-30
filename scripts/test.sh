@@ -2,7 +2,7 @@
 # Copyright (c) 2024-2026 Don Fox. All rights reserved.
 #
 # Runs the frontend use-case tests (web_app/test/use_cases/): every
-# mock_data file uploaded through the real Upload and Rules pages and
+# test_data file uploaded through the real Upload and Rules pages and
 # evaluated by the real rules engine.
 #
 #   scripts/test.sh            every use case

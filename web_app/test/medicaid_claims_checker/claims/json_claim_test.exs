@@ -3,20 +3,20 @@ defmodule MedicaidClaimsChecker.Claims.JsonClaimTest do
 
   alias MedicaidClaimsChecker.Claims.JsonClaim
 
-  alias MedicaidClaimsChecker.MockData
+  alias MedicaidClaimsChecker.TestData
 
   describe "accepts" do
     test "a claim with a top-level claim_id" do
       assert {:ok, [%{"claim_id" => _}], []} =
                JsonClaim.parse(
-                 MockData.read!("json_files/routine_office_visit.json")
+                 TestData.read!("json_files/routine_office_visit.json")
                )
     end
 
     test "the X12 converter's output, normalized" do
       assert {:ok, [claim], []} =
                JsonClaim.parse(
-                 MockData.read!("converter_output/valid_837p_lab_work.json")
+                 TestData.read!("converter_output/valid_837p_lab_work.json")
                )
 
       assert Map.has_key?(claim, "claim_id")
@@ -25,7 +25,7 @@ defmodule MedicaidClaimsChecker.Claims.JsonClaimTest do
 
     test "every generated mock claim file, with all its claims" do
       cases =
-        MockData.read!("manifest.json")
+        TestData.read!("manifest.json")
         |> Jason.decode!()
         |> Map.fetch!("cases")
         |> Enum.filter(&String.ends_with?(&1["file"], ".json"))
@@ -33,21 +33,21 @@ defmodule MedicaidClaimsChecker.Claims.JsonClaimTest do
       assert cases != []
 
       for %{"file" => file, "expect" => %{"claims" => expected}} <- cases do
-        assert {:ok, claims, []} = JsonClaim.parse(MockData.read!(file)), "refused #{file}"
+        assert {:ok, claims, []} = JsonClaim.parse(TestData.read!(file)), "refused #{file}"
         assert length(claims) == length(expected), file
       end
     end
 
     test "the multi-claim fixtures" do
       assert {:ok, claims, []} =
-               JsonClaim.parse(MockData.read!("json_files/claims_wrapper/mixed_risk.json"))
+               JsonClaim.parse(TestData.read!("json_files/claims_wrapper/mixed_risk.json"))
 
       assert length(claims) == 8
 
       assert {:ok, [%{"claim_id" => "CLM-ROUTINE-003"}, %{"claim_id" => "CLM-HIGHVAL-001"}],
               [{2, _}, {4, _}]} =
                JsonClaim.parse(
-                 MockData.read!(
+                 TestData.read!(
                    "json_files/list_with_bad_entries.json"
                  )
                )
@@ -79,7 +79,7 @@ defmodule MedicaidClaimsChecker.Claims.JsonClaimTest do
     test "an engine test request (rules and a list of claims)" do
       assert {:error, reason} =
                JsonClaim.parse(
-                 MockData.read!("json_files/rules_text_and_claims.json")
+                 TestData.read!("json_files/rules_text_and_claims.json")
                )
 
       assert reason =~ "engine test request"

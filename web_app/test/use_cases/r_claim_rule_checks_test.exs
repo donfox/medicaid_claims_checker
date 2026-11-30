@@ -2,7 +2,7 @@ defmodule MedicaidClaimsCheckerWeb.UseCases.RClaimRuleChecksTest do
   @moduledoc "R1–R11: what the seeded business rules match, through a real upload."
   use MedicaidClaimsCheckerWeb.UseCaseCase
 
-  alias MedicaidClaimsChecker.{Claims, MockData}
+  alias MedicaidClaimsChecker.{Claims, TestData}
 
   manifest_tests(~w(R1 R2 R3 R4 R5 R6 R7 R9 R10 R11))
 
@@ -29,10 +29,10 @@ defmodule MedicaidClaimsCheckerWeb.UseCases.RClaimRuleChecksTest do
 
     x12 =
       "x12_files/837p_professional/clean_office_visit.x12"
-      |> MockData.read!()
+      |> TestData.read!()
       |> String.replace("HC:99213*", "HC:99213:25*")
 
-    json = "claim_rule_checks/clean_claim/office_visit.json" |> MockData.read!() |> Jason.decode!()
+    json = "claim_rule_checks/clean_claim/office_visit.json" |> TestData.read!() |> Jason.decode!()
 
     json_with = fn id, modifiers ->
       lines = Enum.map(json["service_lines"], &Map.put(&1, "modifiers", modifiers))

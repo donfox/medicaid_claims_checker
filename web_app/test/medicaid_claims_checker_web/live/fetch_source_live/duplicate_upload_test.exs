@@ -10,7 +10,7 @@ defmodule MedicaidClaimsCheckerWeb.FetchSourceLive.DuplicateUploadTest do
   alias MedicaidClaimsChecker.Claims.{Batch, EdiFile}
   alias MedicaidClaimsChecker.Repo
 
-  @three_claims MedicaidClaimsChecker.MockData.path(
+  @three_claims MedicaidClaimsChecker.TestData.path(
                   "x12_files/three_claims.x12"
                 )
 
@@ -119,7 +119,7 @@ defmodule MedicaidClaimsCheckerWeb.FetchSourceLive.DuplicateUploadTest do
   end
 
   describe "the same claim ID with different contents" do
-    @clean MedicaidClaimsChecker.MockData.path("x12_files/837p_professional/clean_office_visit.x12")
+    @clean MedicaidClaimsChecker.TestData.path("x12_files/837p_professional/clean_office_visit.x12")
 
     for {label, from, to} <- [
           {"diagnosis", "HI*ABK:Z0000", "HI*ABK:J069"},
@@ -176,9 +176,9 @@ defmodule MedicaidClaimsCheckerWeb.FetchSourceLive.DuplicateUploadTest do
     assert frequency_codes == ["1", "1", "1", "8", "8", "8"]
   end
 
-  describe "mock_data/tools/retag.exs copies" do
-    @retag MedicaidClaimsChecker.MockData.path("tools/retag.exs")
-    @office_visit MedicaidClaimsChecker.MockData.path(
+  describe "test_data/tools/retag.exs copies" do
+    @retag MedicaidClaimsChecker.TestData.path("tools/retag.exs")
+    @office_visit MedicaidClaimsChecker.TestData.path(
                     "claim_rule_checks/clean_claim/office_visit.json"
                   )
 
@@ -220,17 +220,17 @@ defmodule MedicaidClaimsCheckerWeb.FetchSourceLive.DuplicateUploadTest do
     end
 
     @tag :tmp_dir
-    test "can copy the whole mock_data folder, an unreadable zip unchanged", %{tmp_dir: tmp_dir} do
-      mock_data = MedicaidClaimsChecker.MockData.path("")
+    test "can copy the whole test_data folder, an unreadable zip unchanged", %{tmp_dir: tmp_dir} do
+      test_data = MedicaidClaimsChecker.TestData.path("")
 
       assert {output, 0} =
-               System.cmd("elixir", [@retag, "--tag", "2", "--out", tmp_dir, mock_data],
+               System.cmd("elixir", [@retag, "--tag", "2", "--out", tmp_dir, test_data],
                  stderr_to_stdout: true
                )
 
-      copy = Path.join(tmp_dir, Path.basename(mock_data))
+      copy = Path.join(tmp_dir, Path.basename(test_data))
       corrupt = "zip_files/corrupt.zip"
-      assert File.read!(Path.join(copy, corrupt)) == File.read!(Path.join(mock_data, corrupt)), output
+      assert File.read!(Path.join(copy, corrupt)) == File.read!(Path.join(test_data, corrupt)), output
 
       assert File.read!(Path.join(copy, "claim_rule_checks/clean_claim/office_visit.json")) =~
                ~s("claim_id": "MOCK-CLEAN-001-2")

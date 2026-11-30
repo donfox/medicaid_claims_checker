@@ -1,5 +1,5 @@
 {
-  "about": "NPPES rows for the NPIs in mock_data, from the dev database. Written by export_nppes_extract.exs.",
+  "about": "NPPES rows for the NPIs in test_data, from the dev database. Written by export_nppes_extract.exs.",
   "providers": [
     {
       "state": "NC",

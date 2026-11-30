@@ -1,4 +1,4 @@
-# Runs every generated file in mock_data/ (the files listed in its
+# Runs every generated file in test_data/ (the files listed in its
 # manifest.json) through the same steps as a manual upload (zip extraction,
 # transaction-set and claim splitting, X12 conversion, normalization), then
 # the NPPES check and the rules engine with the active business rules from the
@@ -8,11 +8,11 @@
 # web_app:
 #
 #   cd web_app
-#   RULE_ENGINE_SECRET=... mix run --no-start ../mock_data/tools/verify.exs
-#   mix run --no-start ../mock_data/tools/verify.exs --only R5        # one use case
-#   mix run --no-start ../mock_data/tools/verify.exs --only N         # one group
-#   mix run --no-start ../mock_data/tools/verify.exs --large ../mock_data/zip_files/over_15000_claims/large_batch_15001.zip
-#   mix run --no-start ../mock_data/tools/verify.exs --suite DIR      # e.g. a retagged copy
+#   RULE_ENGINE_SECRET=... mix run --no-start ../test_data/tools/verify.exs
+#   mix run --no-start ../test_data/tools/verify.exs --only R5        # one use case
+#   mix run --no-start ../test_data/tools/verify.exs --only N         # one group
+#   mix run --no-start ../test_data/tools/verify.exs --large ../test_data/zip_files/over_15000_claims/large_batch_15001.zip
+#   mix run --no-start ../test_data/tools/verify.exs --suite DIR      # e.g. a retagged copy
 #
 # --only keeps the cases in one use-case folder or group: R5 matches
 # exact_thresholds, R matches claim_rule_checks. Folders and the EDI files
@@ -34,7 +34,7 @@ alias MedicaidClaimsChecker.Claims.{Evaluator, JsonClaim}
 alias MedicaidClaimsChecker.X12.FileClaims
 alias MedicaidClaimsChecker.Claims.PayloadBuilder
 
-defmodule MockDataVerify do
+defmodule TestDataVerify do
   @moduledoc false
 
   # --- Ingestion: mirrors FetchSourceLive.Index (classify, extract zips,
@@ -161,7 +161,7 @@ suite_dir = opts[:suite] || Path.expand("..", Path.dirname(__ENV__.file))
 
 if path = opts[:large] do
   meta = path |> String.replace_suffix(".zip", ".json") |> File.read!() |> JSON.decode!()
-  {micros, {claims, failures}} = :timer.tc(fn -> MockDataVerify.ingest(path) end)
+  {micros, {claims, failures}} = :timer.tc(fn -> TestDataVerify.ingest(path) end)
   count = length(claims)
   over_cap = count > Evaluator.max_batch_claims()
 
@@ -250,7 +250,7 @@ if cases == [], do: raise("no cases match --only #{only}")
 files_dir = suite_dir
 
 ingested =
-  Map.new(cases, fn c -> {c["file"], MockDataVerify.ingest(Path.join(files_dir, c["file"]))} end)
+  Map.new(cases, fn c -> {c["file"], TestDataVerify.ingest(Path.join(files_dir, c["file"]))} end)
 
 # Cases naming a rules file are evaluated against it; the rest against the
 # active database rules. Only database-rule cases must list every rule that
@@ -261,13 +261,13 @@ outcome_by_claim =
   |> Enum.flat_map(fn {rules_file, group} ->
     rules =
       if rules_file,
-        do: MockDataVerify.file_rules(Path.join(suite_dir, rules_file)),
-        else: MockDataVerify.active_rules()
+        do: TestDataVerify.file_rules(Path.join(suite_dir, rules_file)),
+        else: TestDataVerify.active_rules()
 
-    active = MapSet.new(MockDataVerify.rule_names(rules))
+    active = MapSet.new(TestDataVerify.rule_names(rules))
     db_name = Map.new(rules, fn {name, dsl, _} -> {dsl, name} end) |> Map.delete(nil)
     claims = Enum.flat_map(group, fn c -> elem(ingested[c["file"]], 0) end)
-    results = MockDataVerify.evaluate(rules, Enum.map(claims, & &1["claim"]))
+    results = TestDataVerify.evaluate(rules, Enum.map(claims, & &1["claim"]))
     claims |> Enum.zip(results) |> Enum.map(fn {c, result} -> {c, result, active, db_name, is_nil(rules_file)} end)
   end)
   |> Map.new(fn {%{"claim" => claim}, result, active, db_name, strict} ->
@@ -371,7 +371,7 @@ always_nc =
   end
 
 counts = report |> Enum.frequencies_by(&elem(&1, 1))
-active_count = MockDataVerify.active_rules() |> length()
+active_count = TestDataVerify.active_rules() |> length()
 IO.puts("\n#{length(cases)} cases, #{map_size(outcome_by_claim)} claims, #{active_count} active rules")
 IO.puts(~w(PASS FAIL XFAIL XPASS) |> Enum.map(&"#{&1} #{Map.get(counts, &1, 0)}") |> Enum.join("  "))
 if MapSet.size(always_nc) > 0, do: IO.puts("Not checked on every claim: #{always_nc |> Enum.sort() |> Enum.join(", ")}")

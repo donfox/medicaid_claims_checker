@@ -14,7 +14,7 @@
 # and dropped NPIs, for which CMS publishes no address. Patients, member IDs,
 # tax IDs and authorization numbers are synthetic.
 #
-# Check results with mock_data/tools/verify.exs.
+# Check results with test_data/tools/verify.exs.
 
 defmodule Samples do
   @moduledoc false

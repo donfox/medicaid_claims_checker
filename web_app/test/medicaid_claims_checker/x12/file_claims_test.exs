@@ -2,10 +2,10 @@ defmodule MedicaidClaimsChecker.X12.FileClaimsTest do
   use ExUnit.Case, async: true
 
   alias MedicaidClaimsChecker.Claims.Fingerprint
-  alias MedicaidClaimsChecker.MockData
+  alias MedicaidClaimsChecker.TestData
   alias MedicaidClaimsChecker.X12.{FileClaims, SegmentMapper}
 
-  defp claims_of(rel), do: FileClaims.claims(Path.basename(rel), MockData.read!(rel))
+  defp claims_of(rel), do: FileClaims.claims(Path.basename(rel), TestData.read!(rel))
 
   test "a one-claim file gives one claim named after the file, tagged with its source" do
     rel = "x12_files/837p_professional/clean_office_visit.x12"
@@ -16,7 +16,7 @@ defmodule MedicaidClaimsChecker.X12.FileClaimsTest do
 
     assert entry["source_file"] == %{
              "filename" => "clean_office_visit.x12",
-             "sha256" => Fingerprint.file(MockData.read!(rel))
+             "sha256" => Fingerprint.file(TestData.read!(rel))
            }
   end
 

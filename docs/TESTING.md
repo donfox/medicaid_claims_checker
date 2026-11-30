@@ -85,31 +85,31 @@ scripts/test.sh            # every use case
 scripts/test.sh R5 N7      # only these use cases
 ```
 
-Each test uploads a `mock_data` file through the home page's Manual Upload form (or
+Each test uploads a `test_data` file through the home page's Manual Upload form (or
 enters a rule on the Rules page), the real engine evaluates it against the seeded
-business rules, and the result is checked against `mock_data/manifest.json`. The
+business rules, and the result is checked against `test_data/manifest.json`. The
 tests live in `web_app/test/use_cases/`, one file per group, each test tagged
 with its use-case ID. `scripts/test.sh` starts its own engine on port 8092 (another with
 `TEST_ENGINE_PORT=...`) and stops it afterwards, so a running `scripts/start.sh` is left
-alone. The tests use the test database, with the registry rows for the mock data's
-NPIs loaded from `mock_data/nppes_extract.json`, so the dev database is untouched.
+alone. The tests use the test database, with the registry rows for the test data's
+NPIs loaded from `test_data/nppes_extract.json`, so the dev database is untouched.
 
 A plain `mix test` skips them (they need the engine).
 
 **Pass criterion:** `0 failures`.
 
-### Mock data
+### Test data
 
-All test data is in `mock_data/`, one folder per use case (see `mock_data/README.md`).
+All test data is in `test_data/`, one folder per use case (see `test_data/README.md`).
 From `web_app`, with the engine running and the dev database seeded:
 
 ```bash
-mix run --no-start ../mock_data/tools/verify.exs            # every generated file
-mix run --no-start ../mock_data/tools/verify.exs --only R5  # one use case
+mix run --no-start ../test_data/tools/verify.exs            # every generated file
+mix run --no-start ../test_data/tools/verify.exs --only R5  # one use case
 ```
 
 Each file goes through the same steps as an upload, then the NPPES check and the active
-rules, and the outcome is compared with `mock_data/manifest.json`.
+rules, and the outcome is compared with `test_data/manifest.json`.
 
 **Pass criterion:** no `FAIL` lines.
 
@@ -128,7 +128,7 @@ Validate these core endpoints:
 - `POST /api/batch-evaluate` — multi-claim batch behavior
 - `POST /api/check-redundancy` — duplicate, subsumption, and overlap detection
 
-Use the claims and rule files in `mock_data/` (see `mock_data/README.md`) whenever possible.
+Use the claims and rule files in `test_data/` (see `test_data/README.md`) whenever possible.
 
 ## 6. Run UI Functional Smoke Checks
 
@@ -162,7 +162,7 @@ Use this list as the final go/no-go check:
 ## Use Cases
 
 <!--
-  Expected results come from mock_data/manifest.json and the use-case tests
+  Expected results come from test_data/manifest.json and the use-case tests
   in web_app/test/use_cases/; keep them in step.
 -->
 
@@ -180,8 +180,8 @@ Use this list as the final go/no-go check:
   NPPES import.
 - Leave **Test upload: allow re-submission** ticked on the upload page so files can be uploaded again (see
   [Uploading the same files again](#uploading-the-same-files-again)). Untick it only for U4–U6.
-- Every path below is relative to `mock_data/`. Each use case has its own folder, `<group>/<ID>_<name>/`; the table names
-  the folder and the files in it. The exact expected result of every generated file is in `mock_data/manifest.json`.
+- Every path below is relative to `test_data/`. Each use case has its own folder, `<group>/<ID>_<name>/`; the table names
+  the folder and the files in it. The exact expected result of every generated file is in `test_data/manifest.json`.
 - Use cases with no folder of their own (N1, R8, U1–U8) use files from other folders.
 - A claim “matches” a rule when the rule fires on it; “Clean” means no rule matches and the NPPES check passes.
 - `scripts/test.sh` runs all 59 through the real pages; `scripts/test.sh R5 N7` runs only those.
@@ -229,7 +229,7 @@ Use this list as the final go/no-go check:
 | **Z4** | Zip with nothing usable / empty zip | `zip_files/` empty.zip, text_files_only.zip | “No processable claims found”. |
 | **Z5** | Zip inside a zip | `zip_files/` zip_inside_zip.zip | The outer .x12 is evaluated (Clean); the inner zip is ignored. |
 | **Z6** | Corrupt zip | `zip_files/` corrupt.zip | “No processable claims found”. |
-| **Z7** | More than 15,000 claims | `zip_files/over_15000_claims/` — not in git; make it with `elixir mock_data/tools/generate.exs --large 15001` | Nothing is evaluated. The message names the reason: “This batch has 15001 claims; the limit is 15000. Split the files into smaller batches and try again.” Up to 15,000 claims are evaluated normally. |
+| **Z7** | More than 15,000 claims | `zip_files/over_15000_claims/` — not in git; make it with `elixir test_data/tools/generate.exs --large 15001` | Nothing is evaluated. The message names the reason: “This batch has 15001 claims; the limit is 15000. Split the files into smaller batches and try again.” Up to 15,000 claims are evaluated normally. |
 
 ### U — Upload behaviour
 
@@ -292,7 +292,7 @@ matches a claim already submitted, even in a different file. The refusal names t
 History. "Clear display" does not reset this; it only hides old batches.
 
 In development, Manual Upload has a checkbox, **Test upload: allow re-submission**, ticked each time the page loads.
-While it is ticked, the files in `mock_data/` can be uploaded as they are, round after round; the batch name ends in
+While it is ticked, the files in `test_data/` can be uploaded as they are, round after round; the batch name ends in
 "(test re-submission)". The checkbox appears only in development (`config/dev.exs` sets `allow_test_resubmission: true`);
 production never shows it, and the server ignores the request if it is sent anyway.
 
@@ -306,7 +306,7 @@ Rules page) and the claims in `rules_page/redundancy_levels/claims/`, which are 
 | The checkbox isn't there | The app isn't running in development. Start it with `scripts/start.sh`; after a change to `config/dev.exs`, restart the web app. |
 | X12 error files (X7, E3) or zips with nothing usable (Z4, Z6) | They hold no claims, so they are never recorded and are refused only for what is wrong with them. |
 | A new-provider rule doesn't fire on an X12 file | Provider tenure comes only from JSON claims; use the JSON files for R8. |
-| Copies with new claim IDs are wanted anyway | `elixir mock_data/tools/retag.exs --tag 3 --out ~/upload_round3 mock_data` writes copies whose claim IDs end in `-3`, with a matching `manifest.json`; check them with `verify.exs --suite ~/upload_round3/mock_data`. Not needed while the checkbox is ticked. |
+| Copies with new claim IDs are wanted anyway | `elixir test_data/tools/retag.exs --tag 3 --out ~/upload_round3 test_data` writes copies whose claim IDs end in `-3`, with a matching `manifest.json`; check them with `verify.exs --suite ~/upload_round3/test_data`. Not needed while the checkbox is ticked. |
 
-To check every file without clicking, use `scripts/test.sh` or `mock_data/tools/verify.exs`; see
+To check every file without clicking, use `scripts/test.sh` or `test_data/tools/verify.exs`; see
 [Run the Use-Case Tests](#4-run-the-use-case-tests).

@@ -24,12 +24,12 @@ defmodule MedicaidClaimsChecker.Claims.IntegrationTest do
   alias MedicaidClaimsChecker.X12.SegmentMapper
 
   @lab_work Jason.decode!(
-              MedicaidClaimsChecker.MockData.read!(
+              MedicaidClaimsChecker.TestData.read!(
                 "converter_output/valid_837p_lab_work.json"
               )
             )
   @preventive Jason.decode!(
-                MedicaidClaimsChecker.MockData.read!(
+                MedicaidClaimsChecker.TestData.read!(
                   "converter_output/valid_837p_preventive.json"
                 )
               )

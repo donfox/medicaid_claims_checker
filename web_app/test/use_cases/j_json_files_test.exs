@@ -19,7 +19,7 @@ defmodule MedicaidClaimsCheckerWeb.UseCases.JJsonFilesTest do
 
     count =
       rel
-      |> MedicaidClaimsChecker.MockData.read!()
+      |> MedicaidClaimsChecker.TestData.read!()
       |> Jason.decode!()
       |> Map.fetch!("claims")
       |> length()
@@ -37,7 +37,7 @@ defmodule MedicaidClaimsCheckerWeb.UseCases.JJsonFilesTest do
 
     {:ok, good, refused} =
       rel
-      |> MedicaidClaimsChecker.MockData.read!()
+      |> MedicaidClaimsChecker.TestData.read!()
       |> MedicaidClaimsChecker.Claims.JsonClaim.parse()
 
     assert good != [] and refused != []

@@ -63,12 +63,12 @@ stack test
 These tests build their inputs in the tests themselves, plus the two rule
 files in `test/fixtures/`, so they need no database, web app or network.
 
-The shared test files in `../mock_data` reach the engine through the
+The shared test files in `../test_data` reach the engine through the
 end-to-end tests, which send every test claim to a real engine:
 
 - `../scripts/test.sh` starts its own engine on a spare port and uploads each
   file through the app.
-- `mix run --no-start ../mock_data/tools/verify.exs`, run from `web_app`,
+- `mix run --no-start ../test_data/tools/verify.exs`, run from `web_app`,
   sends the same files to the engine at `RULE_ENGINE_URL` (by default the one
   `scripts/start.sh` runs on port 8080).
 

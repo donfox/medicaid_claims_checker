@@ -2,10 +2,10 @@ defmodule MedicaidClaimsCheckerWeb.UseCaseCase do
   @moduledoc """
   Test case for the frontend use-case tests in `test/use_cases/`.
 
-  Each test uses the app as a person would: it uploads mock data files on
+  Each test uses the app as a person would: it uploads test data files on
   the home page (or enters rules on the Rules page), and the real rules
   engine evaluates them against the seeded business rules. Expected
-  results come from `mock_data/manifest.json`.
+  results come from `test_data/manifest.json`.
 
   Every test is tagged with its use-case ID (`use_case: "R5"`) and the whole
   set is excluded from a plain `mix test`, because it needs the engine
@@ -17,8 +17,8 @@ defmodule MedicaidClaimsCheckerWeb.UseCaseCase do
   Setup per test (all inside the test's database sandbox):
 
     * runs `priv/repo/seeds.exs`, so the business rules are the seeded ones
-    * loads `mock_data/nppes_extract.json`, the registry rows for every NPI
-      the mock data uses
+    * loads `test_data/nppes_extract.json`, the registry rows for every NPI
+      the test data uses
     * points the app at the engine (RULE_ENGINE_URL, RULE_ENGINE_SECRET)
       and turns on evaluation after upload, which plain tests skip
     * logs in a user
@@ -31,7 +31,7 @@ defmodule MedicaidClaimsCheckerWeb.UseCaseCase do
   import Phoenix.LiveViewTest
   import ExUnit.Assertions
 
-  alias MedicaidClaimsChecker.{AccountsFixtures, Claims, MockData, Repo}
+  alias MedicaidClaimsChecker.{AccountsFixtures, Claims, TestData, Repo}
   alias MedicaidClaimsChecker.Claims.{Batch, BusinessRule, NppesProvider}
 
   @endpoint MedicaidClaimsCheckerWeb.Endpoint
@@ -94,7 +94,7 @@ defmodule MedicaidClaimsCheckerWeb.UseCaseCase do
     end
 
     rows =
-      MockData.read!("nppes_extract.json")
+      TestData.read!("nppes_extract.json")
       |> Jason.decode!()
       |> Map.fetch!("providers")
       |> Enum.map(fn p ->
@@ -122,8 +122,8 @@ defmodule MedicaidClaimsCheckerWeb.UseCaseCase do
 
   # Read when this file compiles; @external_resource makes Mix recompile it
   # (and the tests built from it) whenever generate.exs rewrites the manifest.
-  @external_resource MockData.path("manifest.json")
-  @manifest MockData.read!("manifest.json") |> Jason.decode!() |> Map.fetch!("cases")
+  @external_resource TestData.path("manifest.json")
+  @manifest TestData.read!("manifest.json") |> Jason.decode!() |> Map.fetch!("cases")
 
   @doc "The manifest cases whose use-case ID (from the folder name) is in `ids`."
   def manifest_cases(ids) do
@@ -188,7 +188,7 @@ defmodule MedicaidClaimsCheckerWeb.UseCaseCase do
     "over_15000_claims" => "Z7"
   }
 
-  @doc ~S|The use-case ID of a mock_data path: "claim_rule_checks/exact_thresholds/x.x12" -> "R5".|
+  @doc ~S|The use-case ID of a test_data path: "claim_rule_checks/exact_thresholds/x.x12" -> "R5".|
   def use_case_id(rel_path) do
     rel_path
     |> Path.split()
@@ -219,7 +219,7 @@ defmodule MedicaidClaimsCheckerWeb.UseCaseCase do
 
   @doc """
   Like `manifest_tests/1`, for a use case without its own folder: runs the
-  manifest cases of `files` (mock_data paths) under the ID `id`.
+  manifest cases of `files` (test_data paths) under the ID `id`.
   """
   defmacro manifest_tests_as(id, files) do
     quote bind_quoted: [id: id, files: files] do
@@ -308,7 +308,7 @@ defmodule MedicaidClaimsCheckerWeb.UseCaseCase do
 
     Repo.insert!(%BusinessRule{
       name: Path.basename(rel, ".dsl"),
-      rule_text: MockData.read!(rel),
+      rule_text: TestData.read!(rel),
       active: true,
       inserted_at: now,
       updated_at: now
@@ -319,7 +319,7 @@ defmodule MedicaidClaimsCheckerWeb.UseCaseCase do
 
   @doc """
   Uploads files through the home page's Manual Upload form and waits for
-  evaluation. `files` are mock_data paths or `{name, content}` pairs.
+  evaluation. `files` are test_data paths or `{name, content}` pairs.
 
   Returns the view, the upload message, the batches the upload created and
   `claims`: claim_id => %{status, matched, not_checked, nppes, file}, with
@@ -343,7 +343,7 @@ defmodule MedicaidClaimsCheckerWeb.UseCaseCase do
         rel ->
           %{
             name: Path.basename(rel),
-            content: MockData.read!(rel),
+            content: TestData.read!(rel),
             type: "application/octet-stream"
           }
       end)

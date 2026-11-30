@@ -2,7 +2,7 @@ defmodule MedicaidClaimsChecker.Claims.FingerprintTest do
   use ExUnit.Case, async: true
 
   alias MedicaidClaimsChecker.Claims.Fingerprint
-  alias MedicaidClaimsChecker.MockData
+  alias MedicaidClaimsChecker.TestData
   alias MedicaidClaimsChecker.X12.{Converter, SegmentMapper}
 
   @claim %{
@@ -85,7 +85,7 @@ defmodule MedicaidClaimsChecker.Claims.FingerprintTest do
 
   describe "translated X12 claims" do
     defp translated(file, from \\ "", to \\ "") do
-      x12 = MockData.read!(file)
+      x12 = TestData.read!(file)
       x12 = if from == "", do: x12, else: String.replace(x12, from, to)
       {:ok, flat} = Converter.convert_content(x12)
       {:ok, claim} = SegmentMapper.map_from_json(flat)
@@ -113,7 +113,7 @@ defmodule MedicaidClaimsChecker.Claims.FingerprintTest do
             {@rendering, "NM1*82*1*GARCIA*MARIA****XX*1003002304", "NM1*82*1*GARCIA*MARIA****XX*1003000118"},
             {@dental, "TOO*JP*19", "TOO*JP*20"}
           ] do
-        assert String.contains?(MockData.read!(file), from), "fixture lacks #{from}"
+        assert String.contains?(TestData.read!(file), from), "fixture lacks #{from}"
         assert Fingerprint.claim(translated(file)) != Fingerprint.claim(translated(file, from, to)),
                "not detected: #{from} -> #{to}"
       end

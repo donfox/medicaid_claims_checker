@@ -51,7 +51,7 @@ More on each part:
 
 - [The web app](web_app/README.md), written in Elixir with Phoenix: where the code is, and a flowchart of how a batch of claims is processed
 - [The rules engine](rules_engine/README.md), written in Haskell: its modules, its API, and a flowchart of how it checks claims
-- [Test data](mock_data/README.md): every test file, by use case
+- [Test data](test_data/README.md): every test file, by use case
 
 ## Documentation
 

@@ -2,7 +2,7 @@ defmodule MedicaidClaimsChecker.Claims.RuleSchemaValidatorTest do
   use ExUnit.Case, async: true
 
   alias MedicaidClaimsChecker.Claims.RuleSchemaValidator
-  alias MedicaidClaimsChecker.MockData
+  alias MedicaidClaimsChecker.TestData
   alias MedicaidClaimsChecker.X12.{ClaimSplitter, Converter, SegmentMapper}
 
   test "accepts current contract paths and helper-aware rules" do
@@ -214,7 +214,7 @@ defmodule MedicaidClaimsChecker.Claims.RuleSchemaValidatorTest do
 
   test "the field list is exactly the converter's output for the X12 suite" do
     produced =
-      Path.wildcard(MockData.path("**/*.{x12,edi}"))
+      Path.wildcard(TestData.path("**/*.{x12,edi}"))
       |> Enum.flat_map(&converted_claims/1)
       |> Enum.flat_map(&leaf_paths(&1, []))
       |> MapSet.new()

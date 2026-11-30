@@ -1,7 +1,7 @@
 defmodule MedicaidClaimsCheckerWeb.UseCases.NNppesProviderChecksTest do
   @moduledoc """
   N1–N11: the NPPES provider check, against the registry rows in
-  mock_data/nppes_extract.json.
+  test_data/nppes_extract.json.
   """
   use MedicaidClaimsCheckerWeb.UseCaseCase
 

@@ -1,11 +1,11 @@
-# Writes mock_data/nppes_extract.json: the NPPES registry rows for every NPI
-# the mock data uses, copied from the dev database. The use-case tests load
+# Writes test_data/nppes_extract.json: the NPPES registry rows for every NPI
+# the test data uses, copied from the dev database. The use-case tests load
 # them into the (empty) test database, so claims are checked against the same
 # provider records as in the running app.
 #
-# Run again after re-importing NPPES or adding a provider to the mock data:
+# Run again after re-importing NPPES or adding a provider to the test data:
 #
-#   cd web_app && mix run --no-start ../mock_data/tools/export_nppes_extract.exs
+#   cd web_app && mix run --no-start ../test_data/tools/export_nppes_extract.exs
 #
 # An NPI the registry doesn't know (a deliberately unissued or malformed one)
 # is simply absent from the extract, as it is from the registry.
@@ -19,7 +19,7 @@ Application.put_env(:medicaid_claims_checker, Repo, Keyword.put(Application.get_
 
 root = Path.expand("..", Path.dirname(__ENV__.file))
 
-# Every 10-digit number in the mock data, including inside zips.
+# Every 10-digit number in the test data, including inside zips.
 contents = fn path ->
   data = File.read!(path)
 
@@ -50,5 +50,5 @@ rows =
   |> Enum.map(fn row -> Map.new(row, fn {k, v} -> {k, if(match?(%Date{}, v), do: Date.to_iso8601(v), else: v)} end) end)
 
 out = Path.join(root, "nppes_extract.json")
-File.write!(out, Jason.encode!(%{"about" => "NPPES rows for the NPIs in mock_data, from the dev database. Written by export_nppes_extract.exs.", "providers" => rows}, pretty: true) <> "\n")
-IO.puts("#{length(rows)} providers (of #{length(npis)} 10-digit numbers in the mock data) written to #{out}")
+File.write!(out, Jason.encode!(%{"about" => "NPPES rows for the NPIs in test_data, from the dev database. Written by export_nppes_extract.exs.", "providers" => rows}, pretty: true) <> "\n")
+IO.puts("#{length(rows)} providers (of #{length(npis)} 10-digit numbers in the test data) written to #{out}")

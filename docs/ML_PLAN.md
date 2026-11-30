@@ -307,7 +307,7 @@ Python reads `nppes_providers` straight from Postgres for peer groups, so nothin
 - The random audit sample starts (see [Limits of the whole system](#limits-of-the-whole-system)).
 - BillingPatternAnomalyModel moves from *Not connected* to *Active* in the catalogue.
 
-**Done when:** you have tried it in the app with mock data.
+**Done when:** you have tried it in the app with test data.
 
 ### Phase 5: ProviderBehaviorRiskModel
 
@@ -343,7 +343,7 @@ medicaid_claims_checker/
 ├── web_app/            Elixir: the web app (UI, database, uploads)
 ├── rules_engine/       Haskell: the rules engine
 ├── ml_service/         Python: ML training and the scoring service
-├── mock_data/          shared test files
+├── test_data/          shared test files
 ├── docs/               shared docs; model cards in docs/models/
 └── scripts/            start, set up and test all services
 ```

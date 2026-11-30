@@ -3,7 +3,7 @@ defmodule MedicaidClaimsChecker.Ingestion.FetchRunnerTest do
 
   import ExUnit.CaptureLog, only: [with_log: 1]
 
-  alias MedicaidClaimsChecker.{Ingestion, MockData, Repo}
+  alias MedicaidClaimsChecker.{Ingestion, TestData, Repo}
   alias MedicaidClaimsChecker.Claims.Batch
   alias MedicaidClaimsChecker.Ingestion.{FetchRunner, RemoteFetcher}
 
@@ -26,12 +26,12 @@ defmodule MedicaidClaimsChecker.Ingestion.FetchRunnerTest do
   } do
     File.write!(
       Path.join(dir, "good.x12"),
-      MockData.read!("x12_files/837p_professional/clean_office_visit.x12")
+      TestData.read!("x12_files/837p_professional/clean_office_visit.x12")
     )
 
     File.write!(
       Path.join(dir, "cut.x12"),
-      MockData.read!("x12_files/broken_envelope_or_file/truncated.x12")
+      TestData.read!("x12_files/broken_envelope_or_file/truncated.x12")
     )
 
     assert {{:ok, _}, batch} = run(dir)
@@ -45,7 +45,7 @@ defmodule MedicaidClaimsChecker.Ingestion.FetchRunnerTest do
   test "when nothing can be read, a failed batch names every rejected file", %{tmp_dir: dir} do
     File.write!(
       Path.join(dir, "cut.x12"),
-      MockData.read!("x12_files/broken_envelope_or_file/truncated.x12")
+      TestData.read!("x12_files/broken_envelope_or_file/truncated.x12")
     )
 
     File.write!(Path.join(dir, "notes.txt"), "hello")

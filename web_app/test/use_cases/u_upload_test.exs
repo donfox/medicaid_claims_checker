@@ -8,7 +8,7 @@ defmodule MedicaidClaimsCheckerWeb.UseCases.UUploadTest do
   """
   use MedicaidClaimsCheckerWeb.UseCaseCase
 
-  alias MedicaidClaimsChecker.MockData
+  alias MedicaidClaimsChecker.TestData
 
   @json "claim_rule_checks/each_rule_alone/HighValueClaim.json"
   @x12 "x12_files/837p_professional/clean_office_visit.x12"
@@ -67,7 +67,7 @@ defmodule MedicaidClaimsCheckerWeb.UseCases.UUploadTest do
 
     # Same claim, different file: one extra trailing newline.
     %{claims: second, message: message} =
-      upload(conn, [{"office_visit_copy.x12", MockData.read!(@x12) <> "\n"}])
+      upload(conn, [{"office_visit_copy.x12", TestData.read!(@x12) <> "\n"}])
 
     assert second == %{}
     assert message =~ @already
@@ -75,7 +75,7 @@ defmodule MedicaidClaimsCheckerWeb.UseCases.UUploadTest do
 
   @tag use_case: "U6"
   test "U6 the same claim twice in one file: only the first is evaluated", %{conn: conn} do
-    claim = @clean_json |> MockData.read!() |> Jason.decode!()
+    claim = @clean_json |> TestData.read!() |> Jason.decode!()
 
     %{claims: claims, batches: [batch]} =
       upload(conn, [{"twice.json", Jason.encode!([claim, claim])}])
@@ -88,7 +88,7 @@ defmodule MedicaidClaimsCheckerWeb.UseCases.UUploadTest do
   test "U7 a replacement (frequency 7) or void (8) of a submitted claim is not a duplicate", %{
     conn: conn
   } do
-    claim = @clean_json |> MockData.read!() |> Jason.decode!()
+    claim = @clean_json |> TestData.read!() |> Jason.decode!()
     upload(conn, [@clean_json])
 
     for code <- ["7", "8"] do

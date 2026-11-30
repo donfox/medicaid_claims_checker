@@ -6,10 +6,10 @@ defmodule MedicaidClaimsCheckerWeb.FetchSourceLive.TestResubmissionTest do
   import Ecto.Query
   import Phoenix.LiveViewTest
 
-  alias MedicaidClaimsChecker.{AccountsFixtures, Claims, MockData, Repo}
+  alias MedicaidClaimsChecker.{AccountsFixtures, Claims, TestData, Repo}
   alias MedicaidClaimsChecker.Claims.Batch
 
-  @three_claims MockData.path(
+  @three_claims TestData.path(
                   "x12_files/three_claims.x12"
                 )
 

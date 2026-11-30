@@ -1,4 +1,4 @@
-# Mock data
+# Test data
 
 All the test data for the Medicaid Claims Checker: claim files to upload on
 the home page (`http://localhost:4000/`), rule files to paste on the Rules
@@ -13,7 +13,7 @@ The IDs are not in the folder or file names; [Every use case](#every-use-case)
 lists them.
 
 ```
-mock_data/
+test_data/
   <group>/                   one folder per kind of test
     <use case>/              a folder holding a use case's files
       <variant>.<ext>        the test files; the name says what the file does
@@ -113,8 +113,8 @@ result of each generated file. To change one, edit the generator and run it
 again; an edit to the file itself is lost on the next run.
 
 ```bash
-elixir mock_data/tools/generate.exs              # rewrite every generated file
-elixir mock_data/tools/generate.exs --large 15001 # also write a Z7 large-batch zip (not committed)
+elixir test_data/tools/generate.exs              # rewrite every generated file
+elixir test_data/tools/generate.exs --large 15001 # also write a Z7 large-batch zip (not committed)
 ```
 
 | Generator | Writes |
@@ -184,10 +184,10 @@ NPPES registry):
 
 ```bash
 cd web_app
-mix run --no-start ../mock_data/tools/verify.exs             # every generated file
-mix run --no-start ../mock_data/tools/verify.exs --only R5   # one use case
-mix run --no-start ../mock_data/tools/verify.exs --only N    # one group
-mix run --no-start ../mock_data/tools/verify.exs --large ../mock_data/zip_files/over_15000_claims/large_batch_15001.zip
+mix run --no-start ../test_data/tools/verify.exs             # every generated file
+mix run --no-start ../test_data/tools/verify.exs --only R5   # one use case
+mix run --no-start ../test_data/tools/verify.exs --only N    # one group
+mix run --no-start ../test_data/tools/verify.exs --large ../test_data/zip_files/over_15000_claims/large_batch_15001.zip
 ```
 
 `--only` takes a use case ID or a group letter. X includes the E cases, which
@@ -207,12 +207,12 @@ are in `web_app/test/use_cases/`; see [docs/TESTING.md](../docs/TESTING.md).
 
 ### `nppes_extract.json`
 
-The NPPES registry rows for every NPI in the mock data, copied from the dev
+The NPPES registry rows for every NPI in the test data, copied from the dev
 database, which `scripts/test.sh` loads into the empty test database. Rewrite it
-after an NPPES re-import or after adding a provider to the mock data:
+after an NPPES re-import or after adding a provider to the test data:
 
 ```bash
-cd web_app && mix run --no-start ../mock_data/tools/export_nppes_extract.exs
+cd web_app && mix run --no-start ../test_data/tools/export_nppes_extract.exs
 ```
 
 ## Uploading a file more than once
@@ -223,11 +223,11 @@ re-submit checkbox on the upload page lets the same files through; see
 To make copies whose claim IDs end in `-N` instead, using a new N each round:
 
 ```bash
-elixir mock_data/tools/retag.exs --tag 3 --out ~/upload_round3 mock_data
+elixir test_data/tools/retag.exs --tag 3 --out ~/upload_round3 test_data
 ```
 
 The copy keeps the expected results (`manifest.json` is retagged too), so
-`tools/verify.exs --suite ~/upload_round3/mock_data` checks it.
+`tools/verify.exs --suite ~/upload_round3/test_data` checks it.
 
 ## The rule files
 

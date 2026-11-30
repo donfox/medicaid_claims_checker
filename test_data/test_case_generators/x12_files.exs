@@ -8,7 +8,7 @@
 # (Luhn-valid but unassigned), and the malformed NPIs in the format cases.
 # Provider names in deactivated cases are made up: CMS publishes no name
 # for a deactivated NPI.
-# Check results with mock_data/tools/verify.exs.
+# Check results with test_data/tools/verify.exs.
 
 defmodule X12Suite.Builder do
   @moduledoc false

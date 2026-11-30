@@ -15,7 +15,7 @@ This is a standard Phoenix project: Phoenix creates the same folders in every pr
 | `assets/` | The browser side: CSS and JavaScript |
 | `deps/`, `_build/` | Downloaded libraries and compiled output. Not in git; never edited by hand |
 
-All test data (claim files, rule files, expected results) is outside this folder, in [`../mock_data/`](../mock_data/README.md).
+All test data (claim files, rule files, expected results) is outside this folder, in [`../test_data/`](../test_data/README.md).
 
 ### The two folders in `lib/`
 
@@ -24,7 +24,7 @@ All test data (claim files, rule files, expected results) is outside this folder
 | `lib/medicaid_claims_checker/` | **What the app does.** Reading claims, checking providers, calling the rules engine, the database. No web pages. | `x12/` reads X12 files, `claims/` evaluates and stores claims, `nppes/` checks NPIs, `ingestion/` fetches files on a schedule |
 | `lib/medicaid_claims_checker_web/` | **The web pages and URLs** people use to reach it | `live/fetch_source_live/` is the upload page (`/`), `live/rule_live/` the Rules page (`/rules`), `router.ex` maps each URL to its page |
 
-The web folder calls the other folder, never the reverse (the one exception is `application.ex`, which starts the web server). That's why the same processing serves an upload, a scheduled fetch and `mock_data/tools/verify.exs`, which has no web page at all. [How a Batch of Claims Is Processed](#how-a-batch-of-claims-is-processed) below charts that path, with the file for each step.
+The web folder calls the other folder, never the reverse (the one exception is `application.ex`, which starts the web server). That's why the same processing serves an upload, a scheduled fetch and `test_data/tools/verify.exs`, which has no web page at all. [How a Batch of Claims Is Processed](#how-a-batch-of-claims-is-processed) below charts that path, with the file for each step.
 
 Inside `lib/medicaid_claims_checker/`, a file and a folder with the same name go together: `claims.ex` is the entry point the rest of the app calls, and `claims/` holds the pieces behind it.
 
@@ -40,7 +40,7 @@ test/medicaid_claims_checker/x12/claim_splitter_test.exs
 Two folders under `test/` have no match in `lib/`:
 
 - `test/use_cases/`: the end-to-end tests of the 59 use cases, one file per group. They need the engine, so a plain `mix test` skips them; `scripts/test.sh` from the repository root runs them.
-- `test/support/`: setup shared by the tests: `conn_case.ex` (tests of pages), `data_case.ex` (tests that use the database), `use_case_case.ex` (the use-case tests), `mock_data.ex` (paths into `../mock_data/`), and `fixtures/`, which despite the name is code that creates test users, not data.
+- `test/support/`: setup shared by the tests: `conn_case.ex` (tests of pages), `data_case.ex` (tests that use the database), `use_case_case.ex` (the use-case tests), `test_data.ex` (paths into `../test_data/`), and `fixtures/`, which despite the name is code that creates test users, not data.
 
 ## How a Batch of Claims Is Processed
 

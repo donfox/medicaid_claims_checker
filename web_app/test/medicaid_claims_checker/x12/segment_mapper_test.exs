@@ -6,12 +6,12 @@ defmodule MedicaidClaimsChecker.X12.SegmentMapperTest do
   # Load X12Translator output fixtures at compile time.
   # These are the real files produced by X12Translator from 837P EDI input.
   @lab_work Jason.decode!(
-              MedicaidClaimsChecker.MockData.read!(
+              MedicaidClaimsChecker.TestData.read!(
                 "converter_output/valid_837p_lab_work.json"
               )
             )
   @preventive Jason.decode!(
-                MedicaidClaimsChecker.MockData.read!(
+                MedicaidClaimsChecker.TestData.read!(
                   "converter_output/valid_837p_preventive.json"
                 )
               )
@@ -363,7 +363,7 @@ defmodule MedicaidClaimsChecker.X12.SegmentMapperTest do
 
   describe "CLM05 by claim type" do
     defp convert(file) do
-      x12 = MedicaidClaimsChecker.MockData.read!(file)
+      x12 = MedicaidClaimsChecker.TestData.read!(file)
       {:ok, flat} = Converter.convert_content(x12)
       {:ok, claim} = SegmentMapper.map_from_json(flat)
       claim |> Jason.encode!() |> Jason.decode!()
@@ -431,7 +431,7 @@ defmodule MedicaidClaimsChecker.X12.SegmentMapperTest do
 
   describe "procedure modifiers" do
     defp convert_with(file, from, to) do
-      x12 = file |> MedicaidClaimsChecker.MockData.read!() |> String.replace(from, to)
+      x12 = file |> MedicaidClaimsChecker.TestData.read!() |> String.replace(from, to)
       {:ok, flat} = Converter.convert_content(x12)
       {:ok, claim} = SegmentMapper.map_from_json(flat)
       [line] = claim["service_lines"]

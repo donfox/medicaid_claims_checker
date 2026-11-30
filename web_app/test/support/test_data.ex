@@ -1,11 +1,11 @@
-defmodule MedicaidClaimsChecker.MockData do
+defmodule MedicaidClaimsChecker.TestData do
   @moduledoc """
-  Paths into the repository's `mock_data/` folder, where all test data
+  Paths into the repository's `test_data/` folder, where all test data
   lives. Paths are relative to it, e.g.
   `"x12_files/three_claims.x12"`.
   """
 
-  @root Path.expand("../../../mock_data", __DIR__)
+  @root Path.expand("../../../test_data", __DIR__)
 
   def root, do: @root
 

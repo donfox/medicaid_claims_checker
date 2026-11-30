@@ -116,9 +116,9 @@ clientIp (SockAddrInet6 _ _ host scope) = SockAddrInet6 0 0 host scope
 clientIp addr = addr
 
 -- | Sliding-window rate limit: maximum requests per IP per window, unless
--- ENGINE_RATE_LIMIT sets another. Phoenix sends all its requests from one
+-- ENGINE_RATE_LIMIT sets another. The web app sends all its requests from one
 -- address; 1000 leaves room for ten 15,000-claim batches at once (75
--- requests each, see Phoenix's Claims.Evaluator) plus Rules page calls.
+-- requests each, see the web app's Claims.Evaluator) plus Rules page calls.
 defaultRateLimit :: Int
 defaultRateLimit = 1000
 

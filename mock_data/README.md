@@ -197,7 +197,7 @@ manifest case of their own, so check them with `scripts/test.sh`, for example
 
 Each file goes through the same steps as an upload, then the NPPES check and
 the rules, and the outcome is compared with `manifest.json`. Hand-written
-files aren't in the manifest; the Phoenix tests (`mix test`) check those.
+files aren't in the manifest; the web app's tests (`mix test`) check those.
 
 `scripts/test.sh` at the repo root checks the same files through the app itself:
 each is uploaded on the home page (or entered on the Rules page) and
@@ -217,7 +217,7 @@ cd web_app && mix run --no-start ../mock_data/tools/export_nppes_extract.exs
 
 ## Uploading a file more than once
 
-Phoenix refuses a file or claim it has already received. The development-only
+The web app refuses a file or claim it has already received. The development-only
 re-submit checkbox on the upload page lets the same files through; see
 [Uploading the same files again](../docs/FRONTEND_USE_CASES.md#uploading-the-same-files-again).
 To make copies whose claim IDs end in `-N` instead, using a new N each round:

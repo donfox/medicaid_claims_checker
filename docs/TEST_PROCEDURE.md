@@ -72,7 +72,7 @@ curl -s http://localhost:4000/api/health
 **Pass criterion:**
 
 - The rules engine returns `{"status":"healthy"}`
-- Phoenix returns HTTP `200`
+- The web app returns HTTP `200`
 
 ## 4. Run the Use-Case Tests
 
@@ -115,7 +115,7 @@ rules, and the outcome is compared with `mock_data/manifest.json`.
 
 ### Uploading test data more than once
 
-The scripts above don't upload, so they can run any number of times. Phoenix
+The scripts above don't upload, so they can run any number of times. The web app
 refuses a file or claim it has already received; for uploading the same files by
 hand, see [Uploading the same files again](FRONTEND_USE_CASES.md#uploading-the-same-files-again).
 

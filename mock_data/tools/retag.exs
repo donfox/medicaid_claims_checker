@@ -2,9 +2,9 @@
 #
 #   elixir mock_data/tools/retag.exs --tag N --out DIR SRC...
 #
-# Phoenix refuses a file it has already received and a claim it has already
+# The web app refuses a file it has already received and a claim it has already
 # evaluated, so each test file can be uploaded once per database. This
-# writes copies whose claim IDs end in "-N", which Phoenix treats as new
+# writes copies whose claim IDs end in "-N", which the web app treats as new
 # claims in new files. Use a new N for each round of manual testing.
 #
 # Each SRC (a file or a directory) is copied to DIR/<its name>. Inside it:

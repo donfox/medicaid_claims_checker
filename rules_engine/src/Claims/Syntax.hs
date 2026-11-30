@@ -11,7 +11,7 @@
 --
 -- The AST's JSON encoding (returned by @/api/parse-rule@) is not read by any
 -- client. 'Action' and 'RuleResult' are different: their encoding is part of
--- the evaluation reports Phoenix stores, so it must not change.
+-- the evaluation reports the web app stores, so it must not change.
 module Claims.Syntax
   ( Rule (..),
     Binding (..),
@@ -176,7 +176,7 @@ resultAction r = case resultOutcome r of
 resultUndecided :: RuleResult -> Bool
 resultUndecided r = resultOutcome r == Undecided
 
--- | The JSON encoding is a wire contract with the Phoenix app and with
+-- | The JSON encoding is a wire contract with the web app and with
 -- evaluation reports already stored in its database: the outcome is spread
 -- over @resultMatched@, @resultAction@ and @resultUndecided@, and action
 -- tags carry a trailing prime (@{"tag": "RejectClaim'", ...}@), a leftover

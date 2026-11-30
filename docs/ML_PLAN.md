@@ -58,7 +58,7 @@ These came up as ML ideas but follow fixed published tables or simple thresholds
 
 ## Why Python
 
-Decided 2026-11-20. Training and the scoring service are written in Python; the rules engine calls the service through `ML_SCORER_URL` as it does now, and Phoenix stays as it is.
+Decided 2026-11-20. Training and the scoring service are written in Python; the rules engine calls the service through `ML_SCORER_URL` as it does now, and the web app stays as it is.
 
 Python was compared with the two languages already in the app, against what these ten models need:
 
@@ -121,7 +121,7 @@ All the libraries above are open source, in line with the decision to avoid comm
 
 ## Storage and database
 
-Each source is stored where it is used. Phoenix owns every database table, through Ecto migrations, as with `nppes_providers`; Python reads and writes rows but never changes the schema. One existing table changes: `batches` gains the user who uploaded it (see [BA claim review](#ba-claim-review)).
+Each source is stored where it is used. The web app owns every database table, through Ecto migrations, as with `nppes_providers`; Python reads and writes rows but never changes the schema. One existing table changes: `batches` gains the user who uploaded it (see [BA claim review](#ba-claim-review)).
 
 The raw HHS Medicaid Provider Spending data (several GB, exact size confirmed before download) stays out of the database: files in `ml_service/data/`, converted once to Parquet. Only training reads these rows, all at once, and DuckDB or Polars does that faster than Postgres, which keeps the app's database small.
 
@@ -130,10 +130,10 @@ The raw HHS Medicaid Provider Spending data (several GB, exact size confirmed be
 | Table | Phase | Written by | Read by | Holds |
 |---|---|---|---|---|
 | `leie_exclusions` | 1 | A monthly importer, like the NPPES refresh (~80,000 rows, ~15 MB; OIG updates it monthly) | ExcludedProvider rule; Python training | One row per excluded provider: NPI, name, exclusion type, exclusion date, reinstatement date |
-| `ml_model_versions` | 2 | Python training | Scoring service; Phoenix | One row per trained version: model name (the catalogue name), version, data years, test results, model card link, status `candidate`, `active` or `retired` |
+| `ml_model_versions` | 2 | Python training | Scoring service; web app | One row per trained version: model name (the catalogue name), version, data years, test results, model card link, status `candidate`, `active` or `retired` |
 | `ml_provider_scores` | 3 | Python training | Scoring service | One row per provider per model version (~1 million per version): NPI, score, top reasons, peer group, or *not assessed* with the reason |
-| `claim_ml_results` | 3–4 | Phoenix, from the engine's reply | Claim page; Python (labels) | One row per claim per model: model and version, score, band, reasons, or *not assessed* |
-| `claim_reviews` | 4 (or earlier, see decisions below) | Phoenix, when a BA decides or signs off | Claim page, review queue, reports; Python (labels for models 9–10) | Claim, BA, outcome, agree or disagree per triggered rule, note, time, why the claim was reviewed (*flagged*, *not assessed* or *random audit*), the review a sign-off confirms, and a snapshot of the rule findings and ML scores shown when deciding. Rows are added, never changed. |
+| `claim_ml_results` | 3–4 | Web app, from the engine's reply | Claim page; Python (labels) | One row per claim per model: model and version, score, band, reasons, or *not assessed* |
+| `claim_reviews` | 4 (or earlier, see decisions below) | Web app, when a BA decides or signs off | Claim page, review queue, reports; Python (labels for models 9–10) | Claim, BA, outcome, agree or disagree per triggered rule, note, time, why the claim was reviewed (*flagged*, *not assessed* or *random audit*), the review a sign-off confirms, and a snapshot of the rule findings and ML scores shown when deciding. Rows are added, never changed. |
 
 Python reads `nppes_providers` straight from Postgres for peer groups, so nothing is copied.
 
@@ -148,9 +148,9 @@ Python reads `nppes_providers` straight from Postgres for peer groups, so nothin
 
 **Scoring** (each claim):
 
-1. Phoenix sends the claims to the engine; the engine calls the Python service.
+1. The web app sends the claims to the engine; the engine calls the Python service.
 2. The service looks up the billing provider in `ml_provider_scores` for each active version (models 1–5), and computes claim-level models (6–8) from the claim itself.
-3. The result returns through the engine to Phoenix, which stores it in `claim_ml_results`. A provider not in the data is stored as *not assessed*, never as low risk.
+3. The result returns through the engine to the web app, which stores it in `claim_ml_results`. A provider not in the data is stored as *not assessed*, never as low risk.
 
 **Retraining** reads final outcomes from `claim_reviews` together with `claim_ml_results` as labels. That is how the models learn from use: as a new, reviewed version, never automatically.
 
@@ -333,7 +333,7 @@ App-wide work, not specific to ML, recorded here because it should be in place b
 
 **Today:**
 
-- **Phoenix** uses Elixir's standard logger: plain-text lines with a timestamp and request ID; debug level in development, info in production. About 75 log calls, mostly file fetching, the NPPES import and batch-evaluation failures. Passwords and CSRF tokens are masked.
+- **The web app** uses Elixir's standard logger: plain-text lines with a timestamp and request ID; debug level in development, info in production. About 75 log calls, mostly file fetching, the NPPES import and batch-evaluation failures. Passwords and CSRF tokens are masked.
 - **The engine** logs only its startup lines and two ML warnings: no line per request, and no errors, timeouts, refused requests or rate-limit hits.
 - **`scripts/start.sh`** writes `logs/backend.log` and `logs/frontend.log` (out of git) and overwrites them on every start.
 - **The database** already keeps a durable record of processing: `batches` (status, duplicates refused, files rejected), each claim's status and error in `edi_files`, the NPPES refresh's last status, and the background-job table.
@@ -341,8 +341,8 @@ App-wide work, not specific to ML, recorded here because it should be in place b
 **Gaps, most important first:**
 
 1. **No audit trail.** Nothing records who logged in, who viewed which claim, who edited or switched off a rule, or what an admin changed. HIPAA's Security Rule requires audit controls that record access to systems holding patient data.
-2. **The engine is silent,** and no request ID links a Phoenix log line to the engine call it made.
-3. **The development log holds sensitive values.** At debug level Phoenix logs each LiveView session, including the login session token, and duplicate notices name claim IDs and files. Production's info level leaves out the session lines.
+2. **The engine is silent,** and no request ID links a web app log line to the engine call it made.
+3. **The development log holds sensitive values.** At debug level the web app logs each LiveView session, including the login session token, and duplicate notices name claim IDs and files. Production's info level leaves out the session lines.
 4. **No history or search.** Logs are overwritten on restart and are plain text.
 5. **Coming work needs more.** The scoring service and the LLM step must record what they produced: ML scores carry model versions in `claim_ml_results`; LLM prompts and outputs need the same treatment.
 
@@ -350,8 +350,8 @@ App-wide work, not specific to ML, recorded here because it should be in place b
 
 | # | Change | Where |
 |---|---|---|
-| 1 | An `audit_events` table: one row per action (user, action, target, time), rows only ever added. It covers logins, claim views, member-detail reveals, report exports, rule edits and switches, admin changes, and later BA decisions and random-audit reviews. It is built before `claim_reviews`. | Phoenix, new table |
-| 2 | One log line per engine request: path, status, duration and claim count, never claim contents. Phoenix sends its request ID with each call, and the engine logs it. | Engine and Phoenix |
+| 1 | An `audit_events` table: one row per action (user, action, target, time), rows only ever added. It covers logins, claim views, member-detail reveals, report exports, rule edits and switches, admin changes, and later BA decisions and random-audit reviews. It is built before `claim_reviews`. | Web app, new table |
+| 2 | One log line per engine request: path, status, duration and claim count, never claim contents. The web app sends its request ID with each call, and the engine logs it. | Engine and web app |
 | 3 | Keep log history: append on start and rotate old files, instead of overwriting. | `scripts/start.sh` |
 | 4 | Keep the development debug level, and note in the README that `logs/` holds session tokens and claim IDs and must not be shared. | README |
 | 5 | The Python service logs one line per scoring request (model versions used, duration, no claim contents); the LLM step records each prompt, model and output with the claim or rule it concerned. | `ml_service/`, later the LLM step |

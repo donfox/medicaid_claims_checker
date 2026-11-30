@@ -158,7 +158,7 @@ Additional integration endpoints (batch submission, findings retrieval) will be 
 | Heavy rules (nested quantifiers) | ~30 claims/sec |
 | 10,000-claim batch | 1–8 minutes depending on rule complexity |
 
-Batch chunk size and concurrency are configurable. The architecture supports horizontal scaling of the Phoenix layer.
+Batch chunk size and concurrency are configurable. The architecture supports horizontal scaling of the web app.
 
 ---
 

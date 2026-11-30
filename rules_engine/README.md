@@ -61,7 +61,7 @@ stack test
 ```
 
 These tests build their inputs in the tests themselves, plus the two rule
-files in `test/fixtures/`, so they need no database, Phoenix or network.
+files in `test/fixtures/`, so they need no database, web app or network.
 
 The shared test files in `../mock_data` reach the engine through the
 end-to-end tests, which send every test claim to a real engine:
@@ -107,20 +107,20 @@ address (`127.0.0.1`, `localhost`, `::1`). Setting `ENGINE_HOST` to anything
 else without the two TLS variables stops the server at startup, so the shared
 secret and claim data never cross a network in cleartext.
 
-When Phoenix and the engine run on the same machine, nothing needs setting.
+When the web app and the engine run on the same machine, nothing needs setting.
 When they run on different machines:
 
 1. On the engine host, set `ENGINE_HOST=0.0.0.0` (or the interface address)
    and the two TLS variables.
-2. On the Phoenix host, set `RULE_ENGINE_URL=https://<engine-host>:8080`
+2. On the web app's host, set `RULE_ENGINE_URL=https://<engine-host>:8080`
    and `RULE_ENGINE_CA_CERT` to the CA file that signed the engine's
    certificate. Use a certificate from an internal CA: with
-   `RULE_ENGINE_CA_CERT` set, Phoenix trusts only that CA, so a mistaken
+   `RULE_ENGINE_CA_CERT` set, the web app trusts only that CA, so a mistaken
    `RULE_ENGINE_URL` fails at connection instead of sending claims to another
    host. A certificate from a public CA also works without
    `RULE_ENGINE_CA_CERT`, but then any host with a public certificate is
    accepted (see [docs/CONFIGURATION.md](../docs/CONFIGURATION.md#encryption-in-production)).
-3. Firewall the engine's port so only the Phoenix host can reach it. The
+3. Firewall the engine's port so only the web app's host can reach it. The
    engine has no list of allowed clients of its own: once it listens on a
    network address, any machine that can reach the port can try the shared
    secret, limited only by the per-address rate limit.
@@ -129,7 +129,7 @@ When they run on different machines:
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `RULE_ENGINE_SECRET` | unset | Shared secret Phoenix sends as a Bearer token. When unset, every request except `/api/health` is refused |
+| `RULE_ENGINE_SECRET` | unset | Shared secret the web app sends as a Bearer token. When unset, every request except `/api/health` is refused |
 | `ENGINE_RATE_LIMIT` | `1000` | Most requests one address may make in 60 seconds, from 1 to 10,000,000. `scripts/test.sh` raises it for its own engine |
 | `ML_SCORER_URL` | unset | The ML scoring service, used only by `/api/evaluate`. It must start with `https://` and may not name a private, loopback or cloud-metadata address. When unset or refused, the engine uses a neutral stand-in score |
 | `ML_TIMEOUT_MS` | `120` | Milliseconds to wait for the scoring service |
@@ -137,7 +137,7 @@ When they run on different machines:
 
 `gen-dev-tls.sh [host ...]` writes a development CA (`priv/tls/ca.pem`, for
 `RULE_ENGINE_CA_CERT`) and an engine certificate signed by it (`cert.pem`,
-`key.pem`) covering `localhost`, `127.0.0.1` and any hosts given. Phoenix
+`key.pem`) covering `localhost`, `127.0.0.1` and any hosts given. The web app
 rejects a lone self-signed certificate even when told to trust it, so use a
 CA-signed one.
 
@@ -153,7 +153,7 @@ CA-signed one.
 
 ## Risk Scoring
 
-The UI shows, per evaluated claim under **Risk Scoring Details**, the number of rules triggered, a weighted score (computed by Phoenix from the matched actions), the overall risk level, the triggered rules, and any rules that could not be checked.
+The UI shows, per evaluated claim under **Risk Scoring Details**, the number of rules triggered, a weighted score (computed by the web app from the matched actions), the overall risk level, the triggered rules, and any rules that could not be checked.
 
 ### Overall risk level
 
@@ -173,21 +173,21 @@ A rule whose condition depends on missing or unusable data does not match. Its r
 
 ### A claim that times out is not assessed
 
-Each claim has a 30-second limit. When a claim exceeds it, `/api/batch-evaluate` returns `{"claimIndex": i, "error": "evaluation timed out after 30 s", "reason": "timeout"}` for that claim, with no `report`. The rest of the batch is unaffected. `reason` is a short code for programs; `error` is the message for people. Phoenix stores such a claim with status `not_assessed` and the message, and never as clean: Jobs History shows it as NOT ASSESSED with the reason, counts it separately, and says a BA must review it. A provider (NPPES) rejection on the same claim is still shown. Any per-claim `error` is treated the same way, with or without a `reason`.
+Each claim has a 30-second limit. When a claim exceeds it, `/api/batch-evaluate` returns `{"claimIndex": i, "error": "evaluation timed out after 30 s", "reason": "timeout"}` for that claim, with no `report`. The rest of the batch is unaffected. `reason` is a short code for programs; `error` is the message for people. The web app stores such a claim with status `not_assessed` and the message, and never as clean: Jobs History shows it as NOT ASSESSED with the reason, counts it separately, and says a BA must review it. A provider (NPPES) rejection on the same claim is still shown. Any per-claim `error` is treated the same way, with or without a `reason`.
 
-### Known limitation: the engine keeps working after Phoenix stops waiting
+### Known limitation: the engine keeps working after the web app stops waiting
 
-Phoenix waits up to 120 seconds for each chunk of 200 claims. If it gives up, the engine does not notice: it finishes evaluating that chunk anyway, and the result is thrown away. In the worst case, 200 claims each running into the 30-second limit on 10 workers, that is about 10 minutes of engine time spent on nothing. No real claim has come near the limit, so this is not fixed. If slow claims ever appear, stop a batch's remaining work when its connection closes.
+The web app waits up to 120 seconds for each chunk of 200 claims. If it gives up, the engine does not notice: it finishes evaluating that chunk anyway, and the result is thrown away. In the worst case, 200 claims each running into the 30-second limit on 10 workers, that is about 10 minutes of engine time spent on nothing. No real claim has come near the limit, so this is not fixed. If slow claims ever appear, stop a batch's remaining work when its connection closes.
 
 ## How the Engine Checks a Batch of Claims
 
-What happens to one `POST /api/batch-evaluate` request from Phoenix. GitHub
+What happens to one `POST /api/batch-evaluate` request from the web app. GitHub
 draws the chart below; in VS Code, the markdown preview needs the
 *Markdown Preview Mermaid Support* extension.
 
 ```mermaid
 flowchart TD
-    IN(["Phoenix sends<br/><b>POST /api/batch-evaluate</b><br/>rule text + up to 500 claims"])
+    IN(["The web app sends<br/><b>POST /api/batch-evaluate</b><br/>rule text + up to 500 claims"])
 
     subgraph S1["①&nbsp;Check&nbsp;the&nbsp;request&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;"]
         RL{"Under the rate limit?<br/>1,000 requests a minute<br/>per address"}

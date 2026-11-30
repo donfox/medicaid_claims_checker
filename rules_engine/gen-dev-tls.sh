@@ -2,13 +2,13 @@
 # Generate a development CA and an engine certificate signed by it, in
 # rules_engine/priv/tls/:
 #
-#   ca.pem             give to Phoenix as RULE_ENGINE_CA_CERT
+#   ca.pem             give to the web app as RULE_ENGINE_CA_CERT
 #   cert.pem, key.pem  give to the engine as RULE_ENGINE_TLS_CERT / _KEY
 #
 # The certificate covers localhost and 127.0.0.1, plus any host names or IP
 # addresses given as arguments:  ./gen-dev-tls.sh engine.internal 10.0.0.5
 #
-# Phoenix (Erlang :ssl) rejects a lone self-signed certificate even when it is
+# The web app (Erlang :ssl) rejects a lone self-signed certificate even when it is
 # trusted explicitly, hence the separate CA.
 set -euo pipefail
 dir="$(dirname "$0")/priv/tls"

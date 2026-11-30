@@ -6,19 +6,19 @@ How the two services fit together, what the engine's API offers, and how claims 
 
 The platform has two runtime services:
 
-- **Phoenix LiveView app** on port `4000`  
+- **Web app** (Phoenix LiveView) on port `4000`  
   Handles the user interface, persistence, batch workflow, scheduling, and orchestration.
 - **Rules engine** (Haskell) on port `8080`  
   Parses rules, evaluates claims, and returns deterministic rule results: recommendations for a business analyst (BA), who decides.
 
-In normal operation, the Phoenix app sends rule text plus claim payloads to the rules engine over HTTP using JSON.
+In normal operation, the web app sends rule text plus claim payloads to the rules engine over HTTP using JSON.
 
 ## Engine API and Modules
 
 The engine's endpoints are listed in
 [rules_engine/README.md](../rules_engine/README.md#api-endpoints), and its
 modules in the same file's [Module Overview](../rules_engine/README.md#module-overview).
-Phoenix calls only `/api/parse-rule`, `/api/batch-evaluate` and
+The web app calls only `/api/parse-rule`, `/api/batch-evaluate` and
 `/api/check-redundancy`; `/api/evaluate`, the one claim path that calls the ML
 scorer, is used only by direct API calls and tests.
 
@@ -110,7 +110,7 @@ These are active design and implementation constraints, not future goals:
 - Rules always run against the claim as JSON: X12 files are converted first. The app uses only `/api/batch-evaluate`, so the ML path (`/api/evaluate`) is never used by the app.
 - `/api/batch-evaluate` reparses rules on every request; there is no rule cache.
 - Batch evaluation uses a hardcoded chunk size of `200` claims per rules engine request, and a batch may hold at most 15,000 claims.
-- The engine accepts 1,000 requests a minute per client IP by default (`ENGINE_RATE_LIMIT`). All of Phoenix's requests share one address; a rate-limited (429) chunk is sent again after the engine's `Retry-After` time, up to three times, before the batch fails.
+- The engine accepts 1,000 requests a minute per client IP by default (`ENGINE_RATE_LIMIT`). All of the web app's requests share one address; a rate-limited (429) chunk is sent again after the engine's `Retry-After` time, up to three times, before the batch fails.
 - NPPES data is refreshed on an interval, so claims evaluated between refreshes use the most recently imported snapshot.
 - Without a TLS certificate the engine listens on loopback only; serving it to another host requires HTTPS (see `rules_engine/README.md`, "Listening and TLS").
 
@@ -120,8 +120,8 @@ These are active design and implementation constraints, not future goals:
   parallel, on a worker pool with one slot per CPU core (the server runs with
   `+RTS -N`). Rules within a claim run one after another. Each claim has a
   30-second time limit.
-- **Phoenix:** batch evaluations run as Oban jobs in the `batch_evaluation`
-  queue, whose concurrency matches the engine's worker pool, so Phoenix never
+- **Web app:** batch evaluations run as Oban jobs in the `batch_evaluation`
+  queue, whose concurrency matches the engine's worker pool, so the web app never
   sends more concurrent batch requests than the engine can serve, and is at
   most ten, so full batches stay within the engine's rate limit. Within one
   batch the 200-claim chunks are sent one after another.

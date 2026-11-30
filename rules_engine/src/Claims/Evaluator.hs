@@ -17,8 +17,8 @@
 -- * 'HighRisk': any 'RequireReview', or a risk score >= 70
 -- * 'LowRisk': otherwise
 --
--- Phoenix flags 'HighRisk' and 'CriticalRisk' claims for analyst review.
--- There is no medium level: Phoenix still shows a stored @MediumRisk@, and
+-- The web app flags 'HighRisk' and 'CriticalRisk' claims for analyst review.
+-- There is no medium level: the web app still shows a stored @MediumRisk@, and
 -- the ML work may bring one back (docs/ML_INTEGRATION_NOTES.md).
 module Claims.Evaluator
   ( evaluateSimpleJson,
@@ -633,7 +633,7 @@ instance NFData RiskLevel
 
 -- | Overall risk from the matched rules' actions, composites included (see
 -- the module header). A rule that asks for review, or scores a claim as
--- high risk, must reach 'HighRisk' on its own so Phoenix flags the claim.
+-- high risk, must reach 'HighRisk' on its own so the web app flags the claim.
 determineRiskLevel :: [RuleResult] -> RiskLevel
 determineRiskLevel results
   | any isCritical actions   = CriticalRisk

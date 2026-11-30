@@ -34,12 +34,12 @@ stack build
 echo "✓ Rules engine built successfully"
 echo
 
-# Install Phoenix dependencies
-echo "Installing Phoenix dependencies..."
+# Install the web app's dependencies
+echo "Installing the web app's dependencies..."
 cd "$ROOT_DIR/web_app"
 mix deps.get
 mix assets.setup
-echo "✓ Phoenix dependencies installed"
+echo "✓ Web app dependencies installed"
 echo
 
 # Set up database

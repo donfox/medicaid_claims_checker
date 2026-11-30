@@ -150,7 +150,7 @@ defmodule MedicaidClaimsChecker.Claims.Evaluator do
   @connect_timeout_ms 10_000
 
   # Not the engine's 30 s: that limit is per claim. The engine checks one claim
-  # per CPU core at a time, shared by every Phoenix job, so a chunk of 200 slow
+  # per CPU core at a time, shared by every web app job, so a chunk of 200 slow
   # claims could take many times 30 s. Real claims take milliseconds, so 120 s
   # is a safety net. A stalled engine costs one wait per batch, not per chunk:
   # the first failed request stops the batch, which is marked failed (its
@@ -159,7 +159,7 @@ defmodule MedicaidClaimsChecker.Claims.Evaluator do
   @receive_timeout_ms 120_000
 
   # The engine answers 429 when this app's address has made too many requests
-  # in the last 60 s; every Phoenix request shares that one address. A 429 is
+  # in the last 60 s; every web app request shares that one address. A 429 is
   # a reason to slow down, not a failed batch: wait the Retry-After time (at
   # most 60 s) and send the same chunk again, up to @rate_limit_retries times.
   @rate_limit_retries 3

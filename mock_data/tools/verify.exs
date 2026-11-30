@@ -4,7 +4,7 @@
 # the NPPES check and the rules engine with the active business rules from the
 # dev database, and compares the outcome with the manifest.
 #
-# It uses the Phoenix app's own parsing code, so run it with mix from
+# It uses the web app's own parsing code, so run it with mix from
 # web_app:
 #
 #   cd web_app

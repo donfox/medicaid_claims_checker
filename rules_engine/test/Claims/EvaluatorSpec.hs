@@ -72,7 +72,7 @@ evaluatorSpec = do
               "resultUndecided" .= False
             ]
 
-    it "keeps the primed action tags Phoenix and stored reports rely on" $
+    it "keeps the primed action tags the web app and stored reports rely on" $
       Aeson.toJSON composite `shouldBe` expected
 
     it "decodes its own encoding" $

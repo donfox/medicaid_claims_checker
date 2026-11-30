@@ -1,6 +1,6 @@
 # Database Entity Relationship Diagram
 
-The PostgreSQL tables of the Phoenix app, as created by its migrations
+The PostgreSQL tables of the web app, as created by its migrations
 (`web_app/priv/repo/migrations/`). Oban's own job tables (`oban_jobs`,
 `oban_peers`) and Ecto's `schema_migrations` are left out.
 

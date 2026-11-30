@@ -3,7 +3,7 @@
 #
 # Starts both services that make up the Medicaid Claims Checker system:
 #   1. Rules engine             (port 8080)
-#   2. Phoenix frontend/API     (port 4000)
+#   2. Web app                  (port 4000)
 #
 set -euo pipefail
 
@@ -45,12 +45,12 @@ Start the Medicaid Claims Checker system (both services)
 
 SERVICES:
   Rules engine             http://localhost:8080
-  Phoenix frontend/API     http://localhost:4000
+  Web app                  http://localhost:4000
 
 OPTIONS:
   --install      Install/update dependencies before starting
   --backend      Start only the rules engine (port 8080)
-  --frontend     Start only the Phoenix frontend (port 4000)
+  --frontend     Start only the web app (port 4000)
   --foreground   Run in foreground (no background logging)
   -h, --help     Show this help message
 
@@ -59,9 +59,9 @@ Any ports in use will be freed automatically before starting.
 EXAMPLES:
   scripts/start.sh                    # Start both services
   scripts/start.sh --install          # Install deps and start all
-  scripts/start.sh --backend          # Start only backend
-  scripts/start.sh --frontend         # Start only frontend
-  scripts/start.sh --frontend -f      # Start only frontend in foreground
+  scripts/start.sh --backend          # Start only the rules engine
+  scripts/start.sh --frontend         # Start only the web app
+  scripts/start.sh --frontend -f      # Start only the web app in foreground
 
 LOGS:
   Backend:        $BACKEND_LOG
@@ -91,7 +91,7 @@ cleanup() {
   echo ""
   echo "Stopping services..."
   [[ -n "$BACKEND_PID" ]] && kill "$BACKEND_PID" 2>/dev/null && echo "  Stopped the rules engine (PID $BACKEND_PID)" || true
-  [[ -n "$FRONTEND_PID" ]] && kill "$FRONTEND_PID" 2>/dev/null && echo "  Stopped Phoenix frontend (PID $FRONTEND_PID)" || true
+  [[ -n "$FRONTEND_PID" ]] && kill "$FRONTEND_PID" 2>/dev/null && echo "  Stopped web app (PID $FRONTEND_PID)" || true
 }
 trap cleanup EXIT INT TERM
 
@@ -120,7 +120,7 @@ ensure_backend_deps() {
 
 ensure_frontend_deps() {
   cd "$ROOT_DIR/web_app"
-  echo "Installing Phoenix dependencies..."
+  echo "Installing the web app's dependencies..."
   mix deps.get
   mix assets.setup
 }
@@ -153,10 +153,10 @@ start_backend() {
 start_frontend() {
   cd "$ROOT_DIR/web_app"
   if [[ $FOREGROUND -eq 1 ]]; then
-    echo "Starting Phoenix frontend on port 4000 (foreground)..."
+    echo "Starting web app on port 4000 (foreground)..."
     exec mix phx.server
   else
-    echo "Starting Phoenix frontend on port 4000..."
+    echo "Starting web app on port 4000..."
     mix phx.server >"$FRONTEND_LOG" 2>&1 &
     FRONTEND_PID=$!
   fi
@@ -170,7 +170,7 @@ fi
 
 # Free ports automatically
 [[ $RUN_BACKEND -eq 1 ]] && free_port 8080 "rules engine"
-[[ $RUN_FRONTEND -eq 1 ]] && free_port 4000 "Phoenix frontend"
+[[ $RUN_FRONTEND -eq 1 ]] && free_port 4000 "web app"
 
 # Run migrations
 run_migrations
@@ -188,7 +188,7 @@ if [[ $FOREGROUND -eq 0 ]]; then
   echo ""
   echo "Services:"
   [[ -n "$BACKEND_PID" ]] && echo "  • Rules engine:      PID $BACKEND_PID  →  http://localhost:8080"
-  [[ -n "$FRONTEND_PID" ]] && echo "  • Phoenix frontend:  PID $FRONTEND_PID  →  http://localhost:4000"
+  [[ -n "$FRONTEND_PID" ]] && echo "  • Web app:           PID $FRONTEND_PID  →  http://localhost:4000"
   echo ""
   echo "Logs:"
   [[ -n "$BACKEND_PID" ]] && echo "  • tail -f $BACKEND_LOG"

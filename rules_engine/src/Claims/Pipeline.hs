@@ -133,7 +133,7 @@ ensureNonEmpty fieldName value =
 
 -- | Per-claim evaluation timeout in microseconds (30 s). Prevents a
 -- pathological rule (e.g. FORALL over a very large array) from holding a
--- semaphore slot indefinitely after the Phoenix caller has disconnected.
+-- semaphore slot indefinitely after the web app caller has disconnected.
 evalTimeoutMicros :: Int
 evalTimeoutMicros = 30 * 1000000
 

@@ -419,6 +419,7 @@ Designed and accepted 2026-11-23, for Edition 2. Not built yet. Business analyst
 |---|---|
 | Claim page, `/claims/:id` | Summary, diagnosis codes, service lines, findings, review history and "show original". Each view is written to the audit log. |
 | Review queue, `/review` | Claims that are flagged, not assessed or in the random audit sample, and have no final decision. It works across batches, is unaffected by clearing Jobs History, and lets a BA assign a claim to themselves. |
+| Link from Jobs History | Each claim row in Jobs History on Claims Intake links to its claim page, so a flagged claim can be opened straight from its upload. The review itself happens on the claim page; Claims Intake stays the upload log. (Added 2026-11-29.) |
 | Decision form | Outcome, agree or disagree for each triggered rule, and a note. Saved with the BA and time. A changed decision is a new row, so the history stays intact. |
 | Claim report | One claim, printable or saved as PDF. |
 | Decisions report | Decisions across claims, as CSV. Each export is written to the audit log. |

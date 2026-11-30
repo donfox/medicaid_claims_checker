@@ -1,6 +1,6 @@
 # Environment secrets — never commit filled-in .env files
 .env
-phoenix_web/.env
+web_app/.env
 
 # macOS
 .DS_Store
@@ -30,16 +30,16 @@ rules_engine/cabal.project.local
 *.dyn_hi
 *.dyn_o
 
-# ── Elixir / Phoenix (phoenix_web/) ──────────────
-phoenix_web/_build/
-phoenix_web/deps/
-phoenix_web/cover/
-phoenix_web/doc/
-phoenix_web/.fetch
-phoenix_web/tmp/
-phoenix_web/priv/static/assets/
-phoenix_web/priv/static/cache_manifest.json
-phoenix_web/assets/node_modules/
+# ── Elixir / Phoenix (web_app/) ─────────────────
+web_app/_build/
+web_app/deps/
+web_app/cover/
+web_app/doc/
+web_app/.fetch
+web_app/tmp/
+web_app/priv/static/assets/
+web_app/priv/static/cache_manifest.json
+web_app/assets/node_modules/
 erl_crash.dump
 *.ez
 medicaid_claims_checker-*.tar
@@ -50,7 +50,7 @@ npm-debug.log
 *.swo
 *~
 config/dev.secret.exs
-phoenix_web/config/dev.secret.exs
+web_app/config/dev.secret.exs
 
 # Security review documents — keep local only
 *_security_review.pdf

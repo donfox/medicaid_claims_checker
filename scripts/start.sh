@@ -119,7 +119,7 @@ ensure_backend_deps() {
 }
 
 ensure_frontend_deps() {
-  cd "$ROOT_DIR/phoenix_web"
+  cd "$ROOT_DIR/web_app"
   echo "Installing Phoenix dependencies..."
   mix deps.get
   mix assets.setup
@@ -128,7 +128,7 @@ ensure_frontend_deps() {
 # Run migrations
 run_migrations() {
   echo "Running migrations..."
-  cd "$ROOT_DIR/phoenix_web" && mix ecto.migrate --quiet 2>/dev/null || true
+  cd "$ROOT_DIR/web_app" && mix ecto.migrate --quiet 2>/dev/null || true
 }
 
 # Service starters
@@ -151,7 +151,7 @@ start_backend() {
 }
 
 start_frontend() {
-  cd "$ROOT_DIR/phoenix_web"
+  cd "$ROOT_DIR/web_app"
   if [[ $FOREGROUND -eq 1 ]]; then
     echo "Starting Phoenix frontend on port 4000 (foreground)..."
     exec mix phx.server

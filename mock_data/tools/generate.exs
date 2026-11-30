@@ -11,7 +11,7 @@
 # manifest) are never touched.
 #
 # Check the results with
-#   cd phoenix_web && mix run --no-start ../mock_data/tools/verify.exs
+#   cd web_app && mix run --no-start ../mock_data/tools/verify.exs
 
 root = Path.expand("..", Path.dirname(__ENV__.file))
 manifest_path = Path.join(root, "manifest.json")

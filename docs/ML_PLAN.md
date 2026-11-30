@@ -241,11 +241,11 @@ The Default Rules, BA Rules and ML Models together do not catch every anomalous 
 
 ## Where things live
 
-Decided 2026-11-20. The Python service sits at the top level beside the other two, named in the same *language_role* pattern, so the tree shows three services in three languages. Each is built and tested on its own, and they talk only over HTTP.
+Decided 2026-11-20. The Python service sits at the top level beside the other two, so the tree shows three services in three languages. Each is built and tested on its own, and they talk only over HTTP.
 
 ```
 medicaid_claims_checker/
-├── phoenix_web/        Elixir: the web app (UI, database, uploads)
+├── web_app/            Elixir: the web app (UI, database, uploads)
 ├── rules_engine/       Haskell: the rules engine
 ├── python_ml/          Python: ML training and the scoring service
 ├── mock_data/          shared test files

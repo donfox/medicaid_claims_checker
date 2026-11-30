@@ -41,7 +41,7 @@ cabal test --test-show-details=direct
 ### Phoenix / Elixir
 
 ```bash
-cd phoenix_web
+cd web_app
 mix test
 ```
 
@@ -59,7 +59,7 @@ Or run each service separately:
 
 ```bash
 cd rules_engine && stack run
-cd phoenix_web && mix phx.server
+cd web_app && mix phx.server
 ```
 
 ## 3. Run Health Checks
@@ -88,7 +88,7 @@ scripts/test.sh R5 N7      # only these use cases
 Each test uploads a `mock_data` file through the home page's Manual Upload form (or
 enters a rule on the Rules page), the real engine evaluates it against the seeded
 business rules, and the result is checked against `mock_data/manifest.json`. The
-tests live in `phoenix_web/test/use_cases/`, one file per group, each test tagged
+tests live in `web_app/test/use_cases/`, one file per group, each test tagged
 with its use-case ID. `scripts/test.sh` starts its own engine on port 8092 (another with
 `TEST_ENGINE_PORT=...`) and stops it afterwards, so a running `scripts/start.sh` is left
 alone. The tests use the test database, with the registry rows for the mock data's
@@ -101,7 +101,7 @@ A plain `mix test` skips them (they need the engine).
 ### Mock data
 
 All test data is in `mock_data/`, one folder per use case (see `mock_data/README.md`).
-From `phoenix_web`, with the engine running and the dev database seeded:
+From `web_app`, with the engine running and the dev database seeded:
 
 ```bash
 mix run --no-start ../mock_data/tools/verify.exs            # every generated file

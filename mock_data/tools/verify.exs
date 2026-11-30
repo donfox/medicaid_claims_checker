@@ -5,9 +5,9 @@
 # dev database, and compares the outcome with the manifest.
 #
 # It uses the Phoenix app's own parsing code, so run it with mix from
-# phoenix_web:
+# web_app:
 #
-#   cd phoenix_web
+#   cd web_app
 #   RULE_ENGINE_SECRET=... mix run --no-start ../mock_data/tools/verify.exs
 #   mix run --no-start ../mock_data/tools/verify.exs --only R5        # one use case
 #   mix run --no-start ../mock_data/tools/verify.exs --only N         # one group

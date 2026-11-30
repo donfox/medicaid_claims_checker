@@ -1,6 +1,6 @@
 <!--
   Expected results come from mock_data/manifest.json and the use-case tests
-  in phoenix_web/test/use_cases/; keep them in step.
+  in web_app/test/use_cases/; keep them in step.
 -->
 
 # Frontend Use Cases

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Copyright (c) 2024-2026 Don Fox. All rights reserved.
 #
-# Runs the frontend use-case tests (phoenix_web/test/use_cases/): every
+# Runs the frontend use-case tests (web_app/test/use_cases/): every
 # mock_data file uploaded through the real Upload and Rules pages and
 # evaluated by the real rules engine.
 #
@@ -64,5 +64,5 @@ if [[ $# -gt 0 ]]; then
   for id in "$@"; do ONLY+=(--only "use_case:$id"); done
 fi
 
-cd "$ROOT_DIR/phoenix_web"
+cd "$ROOT_DIR/web_app"
 RULE_ENGINE_URL="http://127.0.0.1:$ENGINE_PORT" mix test "${ONLY[@]}" test/use_cases

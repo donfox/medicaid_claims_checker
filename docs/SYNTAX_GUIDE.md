@@ -298,7 +298,7 @@ Main sections:
 
 A line dated as a range has its start in `date_of_service` and its end in `date_of_service_end` (empty for a single date). A line with no date of its own, common on 837I claims, takes the claim's statement period. An element left blank in the file is empty, so `IS NULL` finds it.
 
-The list above covers the fields rules usually need. The full list, including middle names, the subscriber's address, dental `tooth_info` and the envelope sections (`submitter`, `receiver`, `interchange`, `functional_group`), is in `phoenix_web/lib/medicaid_claims_checker/claims/rule_schema_validator.ex`.
+The list above covers the fields rules usually need. The full list, including middle names, the subscriber's address, dental `tooth_info` and the envelope sections (`submitter`, `receiver`, `interchange`, `functional_group`), is in `web_app/lib/medicaid_claims_checker/claims/rule_schema_validator.ex`.
 
 The Rules page checks every field a rule uses against that list, reading the rule the way the engine does: a quantifier variable stands for its list's items, a `LET` name for its path, and inside an unnamed `EXISTS`/`FORALL` a field is looked up in each item (so a claim-level field there is flagged, with a reminder to close the quantifier with parentheses). Strings and `--` comments are ignored. A rule naming a field that no converted claim has is saved as a draft and cannot be activated; the message suggests the field to use where there is one.
 

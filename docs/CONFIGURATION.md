@@ -31,7 +31,7 @@ ML settings do not affect the app today.
 
 ## Phoenix app
 
-Read by `phoenix_web/config/runtime.exs` unless noted.
+Read by `web_app/config/runtime.exs` unless noted.
 
 ### Always
 
@@ -61,7 +61,7 @@ Phoenix will not start in production without the first three.
 
 ### Settings in the config files
 
-These are not environment variables; they live in `phoenix_web/config/`.
+These are not environment variables; they live in `web_app/config/`.
 
 | Setting | Where | What it does |
 |---|---|---|

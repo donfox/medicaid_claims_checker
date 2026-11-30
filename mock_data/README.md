@@ -165,7 +165,7 @@ they belong to no use case.
 `manifest.json` holds the expected result of every generated file:
 
 - `matched` is exactly the set of rules that should match: the 20 active
-  rules seeded by `phoenix_web/priv/repo/seeds.exs`, or the rules file named
+  rules seeded by `web_app/priv/repo/seeds.exs`, or the rules file named
   in `rules` (the P2 claims use `redundancy_levels.dsl`).
 - `not_checked` is exactly the set of rules that must come back "not
   checked". Any other rule left not checked fails the case.
@@ -183,7 +183,7 @@ With the engine running and the dev database seeded (active rules and the
 NPPES registry):
 
 ```bash
-cd phoenix_web
+cd web_app
 mix run --no-start ../mock_data/tools/verify.exs             # every generated file
 mix run --no-start ../mock_data/tools/verify.exs --only R5   # one use case
 mix run --no-start ../mock_data/tools/verify.exs --only N    # one group
@@ -203,7 +203,7 @@ files aren't in the manifest; the Phoenix tests (`mix test`) check those.
 each is uploaded on the home page (or entered on the Rules page) and
 evaluated by an engine the script starts. It also covers the hand-written
 files and the use cases with no file of their own (U1–U8, N1, R8). The tests
-are in `phoenix_web/test/use_cases/`; see [docs/TEST_PROCEDURE.md](../docs/TEST_PROCEDURE.md).
+are in `web_app/test/use_cases/`; see [docs/TEST_PROCEDURE.md](../docs/TEST_PROCEDURE.md).
 
 ### `nppes_extract.json`
 
@@ -212,7 +212,7 @@ database, which `scripts/test.sh` loads into the empty test database. Rewrite it
 after an NPPES re-import or after adding a provider to the mock data:
 
 ```bash
-cd phoenix_web && mix run --no-start ../mock_data/tools/export_nppes_extract.exs
+cd web_app && mix run --no-start ../mock_data/tools/export_nppes_extract.exs
 ```
 
 ## Uploading a file more than once

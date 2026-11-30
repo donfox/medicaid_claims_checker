@@ -36,7 +36,7 @@ echo
 
 # Install Phoenix dependencies
 echo "Installing Phoenix dependencies..."
-cd "$ROOT_DIR/phoenix_web"
+cd "$ROOT_DIR/web_app"
 mix deps.get
 mix assets.setup
 echo "✓ Phoenix dependencies installed"

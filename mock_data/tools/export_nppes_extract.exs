@@ -5,7 +5,7 @@
 #
 # Run again after re-importing NPPES or adding a provider to the mock data:
 #
-#   cd phoenix_web && mix run --no-start ../mock_data/tools/export_nppes_extract.exs
+#   cd web_app && mix run --no-start ../mock_data/tools/export_nppes_extract.exs
 #
 # An NPI the registry doesn't know (a deliberately unissued or malformed one)
 # is simply absent from the extract, as it is from the registry.

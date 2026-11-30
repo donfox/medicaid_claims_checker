@@ -182,7 +182,7 @@ Batch-evaluation requests (the rule text and the claims) are built by `Claims.Pa
 Prerequisites: Elixir >= 1.15, PostgreSQL.
 
 ```bash
-cd phoenix_web
+cd web_app
 mix setup        # deps.get, ecto.create, ecto.migrate, seeds, assets
 ```
 
@@ -200,7 +200,7 @@ scripts/start.sh --frontend -f    # port 4000, foreground
 Or directly:
 
 ```bash
-cd phoenix_web
+cd web_app
 mix phx.server              # http://localhost:4000
 ```
 

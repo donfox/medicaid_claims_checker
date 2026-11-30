@@ -30,6 +30,15 @@ In normal operation, the web app sends rule text plus claim payloads to the rule
   checker runs on its own, like the other projects in the portfolio (see the
   root [README](../README.md#portfolio-context)). The engine never sees X12:
   it checks JSON only.
+- **Separate services, not microservices** (decided 2026-11-29). The system is
+  two services, three once the Python scoring service exists, in different
+  languages, each built and tested on its own and talking only over HTTP and
+  JSON. "Polyglot" describes it; "microservices" does not yet, because the
+  services share one database (the web app owns every table, and the Python
+  service will read and write its `ml_*` tables there) and are started and
+  released together by `scripts/start.sh`. The term would fit once each
+  service is deployed on its own and owns its data, or reaches the database
+  only through another service's API.
 
 ## Engine API and Modules
 

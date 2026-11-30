@@ -123,7 +123,7 @@ All the libraries above are open source, in line with the decision to avoid comm
 
 Each source is stored where it is used. Phoenix owns every database table, through Ecto migrations, as with `nppes_providers`; Python reads and writes rows but never changes the schema. One existing table changes: `batches` gains the user who uploaded it (see [BA claim review](#ba-claim-review)).
 
-The raw HHS Medicaid Provider Spending data (several GB, exact size confirmed before download) stays out of the database: files in `python_ml/data/`, converted once to Parquet. Only training reads these rows, all at once, and DuckDB or Polars does that faster than Postgres, which keeps the app's database small.
+The raw HHS Medicaid Provider Spending data (several GB, exact size confirmed before download) stays out of the database: files in `ml_service/data/`, converted once to Parquet. Only training reads these rows, all at once, and DuckDB or Polars does that faster than Postgres, which keeps the app's database small.
 
 ### New tables
 
@@ -142,7 +142,7 @@ Python reads `nppes_providers` straight from Postgres for peer groups, so nothin
 **Training** (on the development Mac, occasionally):
 
 1. Read the HHS Parquet files, `nppes_providers` (specialty, state, tenure) and `leie_exclusions` (labels).
-2. Train and evaluate; save the model file in `python_ml/artifacts/`.
+2. Train and evaluate; save the model file in `ml_service/artifacts/`.
 3. Write a `candidate` row to `ml_model_versions` and that version's rows to `ml_provider_scores`.
 4. After the model card is reviewed, mark the version `active`. Only then does scoring use it, and the catalogue entry can move from *Not connected* to *Active*.
 
@@ -160,7 +160,7 @@ Python reads `nppes_providers` straight from Postgres for peer groups, so nothin
 
 ### Phase 1: data in place
 
-- A download script for the HHS Medicaid spending file and the LEIE, saving into `python_ml/data/`, outside git.
+- A download script for the HHS Medicaid spending file and the LEIE, saving into `ml_service/data/`, outside git.
 - The `leie_exclusions` table and its monthly importer (see [Decisions on the database](#decisions-on-the-database)).
 - A script that joins them to `nppes_providers` by NPI and reports coverage: how many billing providers in the spending data match NPPES, and how many LEIE entries have a usable NPI.
 
@@ -247,16 +247,16 @@ Decided 2026-11-20. The Python service sits at the top level beside the other tw
 medicaid_claims_checker/
 ├── web_app/            Elixir: the web app (UI, database, uploads)
 ├── rules_engine/       Haskell: the rules engine
-├── python_ml/          Python: ML training and the scoring service
+├── ml_service/         Python: ML training and the scoring service
 ├── mock_data/          shared test files
 ├── docs/               shared docs; model cards in docs/models/
 └── scripts/            start, set up and test all services
 ```
 
-Inside `python_ml/`, one `uv` project with two parts that share the feature code, so training and scoring always compute features the same way:
+Inside `ml_service/`, one `uv` project with two parts that share the feature code, so training and scoring always compute features the same way:
 
 ```
-python_ml/
+ml_service/
 ├── pyproject.toml      dependencies, pinned (uv.lock beside it)
 ├── README.md           how to train, run the service and test
 ├── src/claims_ml/
@@ -272,13 +272,13 @@ python_ml/
 
 - Only `service/` runs alongside the app. Training runs on the development Mac when a model is retrained.
 - `artifacts/` holds trained model files; the name keeps them apart from the model code in `src/claims_ml/models/`.
-- `.gitignore` gains `python_ml/data/` and `python_ml/artifacts/`. Model cards stay in git under `docs/models/`.
+- `.gitignore` gains `ml_service/data/` and `ml_service/artifacts/`. Model cards stay in git under `docs/models/`.
 - When the service is added, `scripts/start.sh` and `scripts/test.sh` start it too, and ARCHITECTURE and the README describe three services ([ML_INTEGRATION_NOTES.md](ML_INTEGRATION_NOTES.md), item 10).
 
 ## Decisions needed before Phase 1
 
 1. ~~Is the HHS Medicaid Provider Spending data acceptable as the training data?~~ **Yes** (decided 2026-11-20).
-2. ~~Is the folder layout above acceptable?~~ **Yes**, as `python_ml/` (decided 2026-11-20).
+2. ~~Is the folder layout above acceptable?~~ **Yes**, as `python_ml/` (decided 2026-11-20); renamed `ml_service/` on 2026-11-29 so the folders are named by role.
 3. ~~Is the order acceptable: anomaly model first, supervised model fifth, the LLM afterwards?~~ **Yes** (decided 2026-11-20), as in [The ML Models](#the-ml-models): models 1–5 on public data, 6–8 once real claims accumulate, 9–10 once BAs have made enough decisions, the LLM step last.
 
 ## Decisions on the database
@@ -354,7 +354,7 @@ App-wide work, not specific to ML, recorded here because it should be in place b
 | 2 | One log line per engine request: path, status, duration and claim count, never claim contents. Phoenix sends its request ID with each call, and the engine logs it. | Engine and Phoenix |
 | 3 | Keep log history: append on start and rotate old files, instead of overwriting. | `scripts/start.sh` |
 | 4 | Keep the development debug level, and note in the README that `logs/` holds session tokens and claim IDs and must not be shared. | README |
-| 5 | The Python service logs one line per scoring request (model versions used, duration, no claim contents); the LLM step records each prompt, model and output with the claim or rule it concerned. | `python_ml/`, later the LLM step |
+| 5 | The Python service logs one line per scoring request (model versions used, duration, no claim contents); the LLM step records each prompt, model and output with the claim or rule it concerned. | `ml_service/`, later the LLM step |
 
 ## Out of scope
 

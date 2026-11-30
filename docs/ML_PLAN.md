@@ -76,7 +76,7 @@ Python was compared with the two languages already in the app, against what thes
 
 **The deciding reasons:** the algorithms the plan names exist in Python and are mature, and SHAP gives the per-claim reasons that Edition 2 depends on (a BA has to see why a claim scored high). Neither Elixir nor Haskell has an equivalent today. Haskell would mean writing the algorithms from scratch; Elixir was the credible alternative, keeping the app to two languages at the cost of simpler models and hand-written explanations.
 
-**The cost** is a third service to start, test and run (`scripts/start.sh` and the test scripts start it too). It is accepted because the same service will host the later LLM step, and because Python is the language the developer knows best.
+**The cost** is a third service to start, test and run (`scripts/start.sh` and the test scripts start it too). It is accepted because the same service will host the later LLM step (kept apart inside it; see [The LLM step in the same service](#the-llm-step-in-the-same-service)), and because Python is the language the developer knows best.
 
 All the libraries above are open source, in line with the decision to avoid commercial services for now.
 
@@ -264,7 +264,8 @@ ml_service/
 │   ├── features/       per-provider and per-claim features (shared)
 │   ├── models/         one module per catalogue ML Model
 │   ├── training/       train, evaluate, write model cards and ml_provider_scores
-│   └── service/        FastAPI scorer implementing the engine's v1.0 contract
+│   ├── service/        FastAPI scorer implementing the engine's v1.0 contract
+│   └── llm/            the later LLM step; never imported by the code above
 ├── tests/
 ├── data/               downloaded files (out of git)
 └── artifacts/          trained model files, by version (out of git)
@@ -274,6 +275,27 @@ ml_service/
 - `artifacts/` holds trained model files; the name keeps them apart from the model code in `src/claims_ml/models/`.
 - `.gitignore` gains `ml_service/data/` and `ml_service/artifacts/`. Model cards stay in git under `docs/models/`.
 - When the service is added, `scripts/start.sh` and `scripts/test.sh` start it too, and ARCHITECTURE and the README describe three services ([ML_INTEGRATION_NOTES.md](ML_INTEGRATION_NOTES.md), item 10).
+
+### The LLM step in the same service
+
+Decided 2026-11-29. The LLM step lives in `ml_service/`, so it shares the feature code, database access, logging and test setup, but it is kept apart from the trained models, because the two behave differently:
+
+| | Trained ML models | LLM step |
+|---|---|---|
+| Same input, same output | Yes, for a given model version | No, it can differ from run to run |
+| A past result can be explained | Exactly: model version and SHAP reasons | Only from the stored prompt and reply |
+| Where claim data goes | Stays on the machine | To the model's provider, unless the model runs locally |
+| Score is a calibrated probability | Can be | No |
+
+The rules that keep them apart:
+
+1. **Separate packages.** LLM code lives only in `src/claims_ml/llm/`. `models/`, `training/` and the scoring path in `service/` never import it, so no ML score can depend on an LLM.
+2. **Separate results.** An LLM opinion is stored apart from `claim_ml_results` and shown as a different kind of finding from an ML score. Each records its model and version, and for the LLM the prompt and reply too ([Logging and audit](#logging-and-audit), item 5), so a BA never mistakes one for the other.
+3. **Off by default.** The LLM step runs only when configured. ML scoring works the same with it switched off or failing.
+
+With these rules the LLM step can later move to its own service if needed, for example to keep the code that sends claim data outside the machine, and its API key, in a separate process.
+
+**Still open, decided when the LLM step starts:** where the model runs. A commercial LLM API conflicts with the decision to avoid commercial services for now, and sending claims to it means sending patient details to a third party, which needs a HIPAA business associate agreement. A model running locally avoids both, with weaker models.
 
 ## Decisions needed before Phase 1
 

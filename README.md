@@ -35,7 +35,7 @@ Each edition is a Git tag; `main` always holds the latest edition. To look at Ed
 
 Planned for Edition 2:
 
-- **Trained ML models:** ten models built in-house (in Python, as a separate scoring service) that score claims and providers from public Medicaid data, each score with its model version and reasons, as evidence for the BA. Planned in five phases in [ML_PLAN.md](docs/ML_PLAN.md); none has started.
+- **Trained ML models:** ten models built in-house (in Python, as a separate scoring service) that score claims and providers, learning first from public Medicaid data and later from the app's own claims and BA decisions, each score with its model version and reasons, as evidence for the BA. Planned in five phases in [ML_PLAN.md](docs/ML_PLAN.md); none has started.
 - **BA review workflow:** a review queue, decisions recorded with the BA, reason and evidence, and a second BA's sign-off for a referral for investigation (designed in [ML_PLAN.md](docs/ML_PLAN.md#ba-claim-review)).
 - **Advisory AI assistant:** an API connection to a large language model (LLM) that summarises a claim's findings and drafts review notes for the BA. Its output will be labelled advisory; it will not be able to change a claim's status or record a decision, and it will be used only with synthetic data.
 

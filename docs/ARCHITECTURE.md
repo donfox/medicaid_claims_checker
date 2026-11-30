@@ -13,6 +13,24 @@ The platform has two runtime services:
 
 In normal operation, the web app sends rule text plus claim payloads to the rules engine over HTTP using JSON.
 
+## Design Choices
+
+- **Rule logic is pure; state lives in the web app.** The engine's parser and
+  evaluator are pure functions of the rule text, the claim and today's date:
+  no database, no files, no network. Side effects (HTTP, the clock, the ML
+  call) stay at the engine's edges, in `app/` and `Claims.Pipeline`. The web
+  app owns everything with state: the database, uploads, schedules, users and
+  the pages. Each side can be tested on its own, and the same rules and claim
+  always give the same result. The [engine README](../rules_engine/README.md#a-worked-example)
+  traces one rule and one claim through it.
+- **X12 files are read inside the web app.** Until May 2026 the app sent X12
+  files to X12Translator, a separate portfolio project, which converted them
+  and posted the JSON back through a webhook. Since then the web app reads X12 itself
+  (`X12.ClaimSplitter`, `X12.Converter`, `X12.SegmentMapper`), so the claims
+  checker runs on its own, like the other projects in the portfolio (see the
+  root [README](../README.md#portfolio-context)). The engine never sees X12:
+  it checks JSON only.
+
 ## Engine API and Modules
 
 The engine's endpoints are listed in
@@ -113,6 +131,24 @@ These are active design and implementation constraints, not future goals:
 - The engine accepts 1,000 requests a minute per client IP by default (`ENGINE_RATE_LIMIT`). All of the web app's requests share one address; a rate-limited (429) chunk is sent again after the engine's `Retry-After` time, up to three times, before the batch fails.
 - NPPES data is refreshed on an interval, so claims evaluated between refreshes use the most recently imported snapshot.
 - Without a TLS certificate the engine listens on loopback only; serving it to another host requires HTTPS (see `rules_engine/README.md`, "Listening and TLS").
+
+## Known Gaps Before Production
+
+Open items found in the April 2026 code reviews and not covered elsewhere.
+Items already planned are in [ML_PLAN.md](ML_PLAN.md) (logging and audit) and
+[ML_INTEGRATION_NOTES.md](ML_INTEGRATION_NOTES.md) (the ML path).
+
+- **Claim data is not encrypted at rest.** `edi_files` holds claims with
+  patient details in plain form; only fetch-source credentials are encrypted
+  (with `CLOAK_KEY`). Production needs database or disk encryption.
+- **No CI and no container setup.** Tests run locally through the scripts in
+  `scripts/`; nothing runs them on each push, and there is no Dockerfile for
+  setting up the services elsewhere.
+- **The rule language has no string escapes.** A string cannot contain a
+  double quote (see [String values](SYNTAX_GUIDE.md#string-values)).
+- **`fetch_source_live/index.ex` is large** (1,165 lines). It handles
+  sources, schedules, uploads and Jobs History in one LiveView; splitting it
+  into components would make it easier to find one's way around.
 
 ## Concurrency Model
 

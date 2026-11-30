@@ -270,6 +270,109 @@ above.
 The batch path does not use the ML score. `PolicyCombiner` and `MLClient`
 run only for the single-claim `/api/evaluate`.
 
+## A Worked Example
+
+One rule and one claim, traced through the engine. The JSON below is real
+output from `/api/parse-rule` and `/api/batch-evaluate`.
+
+The rule:
+
+```
+RULE HighAmount "Claim over $10,000"
+WHEN claim.amount > 10000
+THEN FLAG_FRAUD "Unusually large amount";
+```
+
+**1. Parse.** `Claims.Parser.parseRules` turns the text into a list of
+`Rule` values, or a `ParseError` (its type is `Either ParseError [Rule]`).
+After this step the text is no longer used; the engine works on the tree.
+`/api/parse-rule` returns that tree as JSON:
+
+```json
+{
+  "ruleName": "HighAmount",
+  "ruleDescription": "Claim over $10,000",
+  "ruleBindings": [],
+  "ruleCondition": {
+    "tag": "Compare",
+    "contents": ["GT", ["claim", "amount"], {"tag": "NumberValue", "contents": 10000}]
+  },
+  "ruleAction": {"tag": "FlagFraud", "contents": "Unusually large amount"}
+}
+```
+
+`Compare GT ["claim","amount"] (NumberValue 10000)` is one node of the
+`Predicate` type in `Claims.Syntax`. A rule with `AND`, `OR` or `NOT` gives a
+tree of such nodes, for example `And (Compare …) (Not (IsNull …))`.
+
+**2. Evaluate.** For the claim `{"claim": {"amount": 15000}}`,
+`Claims.Pipeline.evaluateClaim` runs `Claims.Evaluator.evaluateSimpleJson`
+under the 30-second limit. It checks every rule; there is no stop at the
+first match. For each rule, `evaluateWithEnv` walks the condition tree:
+
+- `lookupNumber` follows the path `claim` → `amount` in the claim and finds
+  15000. A missing or non-numeric value would give `Unknown`, naming the
+  field, instead of a number.
+- `applyOp GT` compares 15000 with 10000: `Yes`.
+- A `Yes` means the rule matched, so its action is recorded in a
+  `RuleResult`.
+
+**3. Report.** `determineRiskLevel` reads the matched actions:
+`FLAG_FRAUD` gives `CriticalRisk` (see [Overall risk level](#overall-risk-level)).
+`generateSummary` writes the summary line. The reply:
+
+```json
+{
+  "batchResults": [
+    {
+      "claimIndex": 0,
+      "report": {
+        "results": [
+          {
+            "resultRuleName": "HighAmount",
+            "resultMatched": true,
+            "resultUndecided": false,
+            "resultAction": {"tag": "FlagFraud'", "contents": "Unusually large amount"},
+            "resultDetails": "Rule matched: Claim over $10,000"
+          }
+        ],
+        "totalRules": 1,
+        "matchedRules": 1,
+        "undecidedRules": 0,
+        "overallRisk": "CriticalRisk",
+        "summary": "Evaluated 1 rules, 1 matched. Overall risk: CriticalRisk"
+      }
+    }
+  ],
+  "totalClaims": 1
+}
+```
+
+The same `Action` is tagged `FlagFraud` in the parsed rule but `FlagFraud'`,
+with a prime, in results. The prime is added when a result is written as JSON,
+a leftover from when results used a separate copy of the type. Stored reports
+and the web app rely on the primed tags, so they must not change.
+
+## Haskell Terms Used in the Code
+
+For readers who know another language better:
+
+| Term | What it is | Where it appears |
+|---|---|---|
+| `data … = A \| B` | A type with a fixed set of cases (an algebraic data type) | `Predicate`, `Action`, `RiskLevel` in `Syntax.hs` and `Evaluator.hs` |
+| Recursive type | A type whose cases contain itself, giving a tree | `Predicate`: `And Predicate Predicate`, `Not Predicate` |
+| `case … of`, `\case` | Pattern matching: one branch per case, and the compiler warns about a missing one | `evaluateWithEnv`; routing in `Routes.hs` uses the short form `\case` |
+| `Maybe a` | A value that may be absent: `Just x` or `Nothing` | Field lookups, optional settings |
+| `Either e a` | Success (`Right a`) or failure (`Left e`) | `parseRules`, request decoding |
+| Record syntax | A type with named fields, like a struct | `Rule`, `RuleResult`, `EvaluationReport` |
+| `IO` | Marks code that has side effects (network, clock, files) | `Routes.hs`, `Pipeline.hs`, `MLClient.hs` |
+| Pure function | No `IO`: same input, same output, nothing else touched | The parser and evaluator |
+| Lazy evaluation | Values are computed only when needed | Why `evaluateClaimWithin` forces the report inside the time limit |
+
+The parser and evaluator have no `IO` at all: they are pure functions of the
+rule text, the claim and today's date. Side effects stay in `app/` and
+`Pipeline.hs`. That is why most of the tests need no server or network.
+
 ## Related docs
 
 Shared docs in [docs/](../docs/) that cover the engine:

@@ -361,6 +361,8 @@ A `LET` name stands for its field path, so it behaves exactly as if the path wer
 "text in quotes"
 ```
 
+A string cannot contain a double quote: there are no escape sequences such as `\"`. Use single quotes inside the text instead, for example `"Provider said 'no'"`.
+
 ### Numeric values
 
 ```text

@@ -215,8 +215,7 @@ Shared docs in [docs/](../docs/) that cover the web app:
 - [SYNTAX_GUIDE.md](../docs/SYNTAX_GUIDE.md): the rule language BAs write on the Rules page
 - [DATABASE_ERD.md](../docs/DATABASE_ERD.md): every table the web app creates, and how they relate
 - [CONFIGURATION.md](../docs/CONFIGURATION.md): every setting, the web app's included
-- [FRONTEND_USE_CASES.md](../docs/FRONTEND_USE_CASES.md): the use cases the tests in `test/use_cases/` cover
-- [TEST_PROCEDURE.md](../docs/TEST_PROCEDURE.md): running the web app's tests with the rest of the system's
+- [TESTING.md](../docs/TESTING.md): running the web app's tests with the rest of the system's, and the use cases the tests in `test/use_cases/` cover
 
 ## License
 

@@ -135,8 +135,8 @@ These are active design and implementation constraints, not future goals:
 ## Known Gaps Before Production
 
 Open items found in the April 2026 code reviews and not covered elsewhere.
-Items already planned are in [ML_PLAN.md](ML_PLAN.md) (logging and audit) and
-[ML_INTEGRATION_NOTES.md](ML_INTEGRATION_NOTES.md) (the ML path).
+Items already planned are in [ML_PLAN.md](ML_PLAN.md): its logging and audit
+plan, and the [ML path's open issues](ML_PLAN.md#issues-to-resolve-before-building-the-python-service).
 
 - **Claim data is not encrypted at rest.** `edi_files` holds claims with
   patient details in plain form; only fetch-source credentials are encrypted
@@ -169,4 +169,4 @@ execution stays bounded by the worker pool.
 
 - [SYNTAX_GUIDE.md](SYNTAX_GUIDE.md): writing business rules
 - [DATABASE_ERD.md](DATABASE_ERD.md): the database tables
-- [TEST_PROCEDURE.md](TEST_PROCEDURE.md): running the tests
+- [TESTING.md](TESTING.md): running the tests, and the use cases they cover

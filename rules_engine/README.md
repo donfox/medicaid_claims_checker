@@ -380,8 +380,8 @@ Shared docs in [docs/](../docs/) that cover the engine:
 - [ARCHITECTURE.md](../docs/ARCHITECTURE.md): how the engine fits with the web app, and the request flow between them
 - [SYNTAX_GUIDE.md](../docs/SYNTAX_GUIDE.md): the rule language the engine parses and runs
 - [CONFIGURATION.md](../docs/CONFIGURATION.md): every setting, the engine's included, and TLS between the services
-- [ML_INTEGRATION_NOTES.md](../docs/ML_INTEGRATION_NOTES.md): the contract the engine uses to call an ML scorer
-- [TEST_PROCEDURE.md](../docs/TEST_PROCEDURE.md): running the engine's tests with the rest of the system's
+- [ML_PLAN.md](../docs/ML_PLAN.md#the-engines-scorer-contract): the contract the engine uses to call an ML scorer, and the plan for the scoring service
+- [TESTING.md](../docs/TESTING.md): running the engine's tests with the rest of the system's
 
 ## License
 

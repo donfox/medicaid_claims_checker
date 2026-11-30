@@ -45,7 +45,7 @@ You need [Haskell Stack](https://docs.haskellstack.org/), [Elixir](https://elixi
 1. `scripts/setup.sh` builds the engine, installs the web app's dependencies, and creates, migrates and seeds the database. It is safe to run again.
 2. `scripts/start.sh` starts both services: the web app on port 4000 and the engine on port 8080. Logs go to `logs/`.
 3. Open `http://localhost:4000` and log in as the seeded admin, `admin` with password `AdminPassword123!` in development (see [the first admin](docs/ADMIN_GUIDE.md#the-first-admin)).
-4. `scripts/test.sh` runs the use-case tests through the app; see [docs/TEST_PROCEDURE.md](docs/TEST_PROCEDURE.md) for the rest.
+4. `scripts/test.sh` runs the use-case tests through the app; see [docs/TESTING.md](docs/TESTING.md) for the rest.
 
 More on each part:
 
@@ -68,13 +68,11 @@ Running and administering:
 
 Testing:
 
-- [Test procedure](docs/TEST_PROCEDURE.md): running the tests and checking a local setup
-- [Frontend use cases](docs/FRONTEND_USE_CASES.md): the 59 things to test in the running app, with each one's test files and expected result, and how to upload the same files round after round
+- [Testing](docs/TESTING.md): running the tests and checking a local setup; the 59 use cases to test in the running app, with each one's test files and expected result; and how to upload the same files round after round
 
 Planning:
 
-- [ML plan](docs/ML_PLAN.md): the proposed plan for the trained ML Models on the Business Rules page (data, training, scoring service), ahead of any LLM step
-- [ML integration notes](docs/ML_INTEGRATION_NOTES.md): how the engine talks to an ML scorer today, and the open issues for the planned Python scoring service
+- [ML plan](docs/ML_PLAN.md): the proposed plan for the trained ML Models on the Business Rules page (data, training, scoring service), ahead of any LLM step; how the engine talks to an ML scorer today, and the open issues for the planned Python scoring service
 
 Formal statement:
 

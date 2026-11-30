@@ -19,7 +19,7 @@
 --
 -- The web app flags 'HighRisk' and 'CriticalRisk' claims for analyst review.
 -- There is no medium level: the web app still shows a stored @MediumRisk@, and
--- the ML work may bring one back (docs/ML_INTEGRATION_NOTES.md).
+-- the ML work may bring one back (docs/ML_PLAN.md, "Which scorer comes first").
 module Claims.Evaluator
   ( evaluateSimpleJson,
     evaluateRuleSimple,

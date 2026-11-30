@@ -8,7 +8,7 @@ for manual testing and by the automated tests and scripts.
 ## How it is organised
 
 Files are grouped by the **use case** they test. Each use case has an ID from
-the Frontend Use Cases list ([docs/FRONTEND_USE_CASES.md](../docs/FRONTEND_USE_CASES.md)).
+the use-case list in [docs/TESTING.md](../docs/TESTING.md#use-cases).
 The IDs are not in the folder or file names; [Every use case](#every-use-case)
 lists them.
 
@@ -203,7 +203,7 @@ files aren't in the manifest; the web app's tests (`mix test`) check those.
 each is uploaded on the home page (or entered on the Rules page) and
 evaluated by an engine the script starts. It also covers the hand-written
 files and the use cases with no file of their own (U1–U8, N1, R8). The tests
-are in `web_app/test/use_cases/`; see [docs/TEST_PROCEDURE.md](../docs/TEST_PROCEDURE.md).
+are in `web_app/test/use_cases/`; see [docs/TESTING.md](../docs/TESTING.md).
 
 ### `nppes_extract.json`
 
@@ -219,7 +219,7 @@ cd web_app && mix run --no-start ../mock_data/tools/export_nppes_extract.exs
 
 The web app refuses a file or claim it has already received. The development-only
 re-submit checkbox on the upload page lets the same files through; see
-[Uploading the same files again](../docs/FRONTEND_USE_CASES.md#uploading-the-same-files-again).
+[Uploading the same files again](../docs/TESTING.md#uploading-the-same-files-again).
 To make copies whose claim IDs end in `-N` instead, using a new N each round:
 
 ```bash

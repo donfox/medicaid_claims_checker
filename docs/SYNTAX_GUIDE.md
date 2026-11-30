@@ -607,7 +607,7 @@ THEN REJECT "Rendering provider NPI fails Luhn-10 validation";
 
 ## Testing Your Rules
 
-The Rules page (`/rules`) checks a rule's syntax as you type, and its fields when you save it. Run a rule against sample claims there, or upload the claim files in `mock_data/`. The P use cases in [FRONTEND_USE_CASES.md](FRONTEND_USE_CASES.md#p--rules-page) have rule files for the parser, the field check and redundancy warnings. Start simple, and adjust thresholds when a rule matches claims it shouldn't.
+The Rules page (`/rules`) checks a rule's syntax as you type, and its fields when you save it. Run a rule against sample claims there, or upload the claim files in `mock_data/`. The P use cases in [TESTING.md](TESTING.md#p--rules-page) have rule files for the parser, the field check and redundancy warnings. Start simple, and adjust thresholds when a rule matches claims it shouldn't.
 
 ## Troubleshooting
 

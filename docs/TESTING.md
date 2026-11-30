@@ -1,11 +1,172 @@
+# Testing
+
+How to test the app locally: first how to run the tests and check a setup,
+then the [use cases](#use-cases) the tests cover, each with its test files and
+expected result, and last how to [upload the same files again](#uploading-the-same-files-again).
+
+## Prerequisites
+
+Make sure the following are available locally:
+
+- Haskell toolchain (`stack` or `cabal`)
+- Elixir and Mix
+- PostgreSQL
+- `curl`
+- `jq`
+
+## 1. Run Unit Tests
+
+These tests do not require both services to be running.
+
+### Haskell
+
+```bash
+cd rules_engine
+stack test
+```
+
+Besides the unit tests (one file per engine module under `test/Claims/`), this
+checks that every rule in `test/fixtures/valid_rules.dsl` parses and every rule in
+`test/fixtures/faulty_rules.dsl` is rejected.
+
+Alternative:
+
+```bash
+cd rules_engine
+cabal test --test-show-details=direct
+```
+
+**Pass criterion:** no failing specs or properties.
+
+### Phoenix / Elixir
+
+```bash
+cd web_app
+mix test
+```
+
+**Pass criterion:** `0 failures`.
+
+## 2. Start the Services
+
+From the project root:
+
+```bash
+scripts/start.sh -f
+```
+
+Or run each service separately:
+
+```bash
+cd rules_engine && stack run
+cd web_app && mix phx.server
+```
+
+## 3. Run Health Checks
+
+```bash
+curl -s http://localhost:8080/api/health | jq .
+curl -s http://localhost:4000/api/health
+```
+
+**Pass criterion:**
+
+- The rules engine returns `{"status":"healthy"}`
+- The web app returns HTTP `200`
+
+## 4. Run the Use-Case Tests
+
+### Use-case tests (the frontend, end to end)
+
+From the repo root:
+
+```bash
+scripts/test.sh            # every use case
+scripts/test.sh R5 N7      # only these use cases
+```
+
+Each test uploads a `mock_data` file through the home page's Manual Upload form (or
+enters a rule on the Rules page), the real engine evaluates it against the seeded
+business rules, and the result is checked against `mock_data/manifest.json`. The
+tests live in `web_app/test/use_cases/`, one file per group, each test tagged
+with its use-case ID. `scripts/test.sh` starts its own engine on port 8092 (another with
+`TEST_ENGINE_PORT=...`) and stops it afterwards, so a running `scripts/start.sh` is left
+alone. The tests use the test database, with the registry rows for the mock data's
+NPIs loaded from `mock_data/nppes_extract.json`, so the dev database is untouched.
+
+A plain `mix test` skips them (they need the engine).
+
+**Pass criterion:** `0 failures`.
+
+### Mock data
+
+All test data is in `mock_data/`, one folder per use case (see `mock_data/README.md`).
+From `web_app`, with the engine running and the dev database seeded:
+
+```bash
+mix run --no-start ../mock_data/tools/verify.exs            # every generated file
+mix run --no-start ../mock_data/tools/verify.exs --only R5  # one use case
+```
+
+Each file goes through the same steps as an upload, then the NPPES check and the active
+rules, and the outcome is compared with `mock_data/manifest.json`.
+
+**Pass criterion:** no `FAIL` lines.
+
+### Uploading test data more than once
+
+The scripts above don't upload, so they can run any number of times. The web app
+refuses a file or claim it has already received; for uploading the same files by
+hand, see [Uploading the same files again](#uploading-the-same-files-again).
+
+## 5. Run API Smoke Checks
+
+Validate these core endpoints:
+
+- `POST /api/parse-rule` — parse-only validation
+- `POST /api/evaluate` — one-claim decision behavior
+- `POST /api/batch-evaluate` — multi-claim batch behavior
+- `POST /api/check-redundancy` — duplicate, subsumption, and overlap detection
+
+Use the claims and rule files in `mock_data/` (see `mock_data/README.md`) whenever possible.
+
+## 6. Run UI Functional Smoke Checks
+
+At `http://localhost:4000/rules`, verify that:
+
+- the catalogue loads and entries are selectable
+- default rules are read-only
+- BA rules can be edited and saved
+- ML model entries are read-only
+- a new BA rule can be created and appears in the catalogue
+
+## 7. Check Negative Cases
+
+Confirm that the API returns clear errors for:
+
+- unsupported `contract_version`
+- missing required fields
+- empty `tenant_id`
+- malformed DSL input
+
+## Quick Checklist
+
+Use this list as the final go/no-go check:
+
+- Unit tests pass: `stack test` and `mix test`
+- Both services report healthy
+- `scripts/test.sh` reports `0 failures`, and `verify.exs` reports no `FAIL` lines
+- Core API endpoints behave correctly
+- UI rule workflows work end to end
+
+## Use Cases
+
 <!--
   Expected results come from mock_data/manifest.json and the use-case tests
   in web_app/test/use_cases/; keep them in step.
 -->
 
-# Frontend Use Cases
-
-*Medicaid Claims Checker · test plan for the running app · status as of October 21, 2026*
+*Status as of October 21, 2026.*
 
 > **What this is.** The agreed list of things to test in the running Medicaid Claims Checker through its web pages: the
 > Fetch Source page (`http://localhost:4000/`, Manual Upload and Jobs History) and the Rules page (`/rules`). Each use
@@ -13,7 +174,7 @@
 
 **59** use cases · **59** with test data · **59** checked automatically by `scripts/test.sh`
 
-## Before you start
+### Before you start
 
 - The engine and the web app are running (`scripts/start.sh`); the dev database has the 20 seeded active rules and the October 2026
   NPPES import.
@@ -25,7 +186,7 @@
 - A claim “matches” a rule when the rule fires on it; “Clean” means no rule matches and the NPPES check passes.
 - `scripts/test.sh` runs all 59 through the real pages; `scripts/test.sh R5 N7` runs only those.
 
-## J — JSON uploads
+### J — JSON uploads
 
 | ID | Use case | Test files | What the app should show |
 |---|---|---|---|
@@ -38,7 +199,7 @@
 | **J7** | Invalid JSON | `json_files/` invalid_json.json | Refused: “not valid JSON”. |
 | **J8** | Dental / institutional claim as JSON | `json_files/` dental_837d.json, institutional_837i.json | Evaluated like a converted 837D / 837I; both Clean. |
 
-## X — X12 (.x12) uploads
+### X — X12 (.x12) uploads
 
 | ID | Use case | Test files | What the app should show |
 |---|---|---|---|
@@ -50,7 +211,7 @@
 | **X6** | One-line file / Windows line endings | `x12_files/` no_newlines.x12, crlf_line_endings.x12 | Read like a normal file; Clean. |
 | **X7** | Broken envelope or file | `x12_files/broken_envelope_or_file/` truncated, wrong_se_count, control_number_mismatch, too_short, envelope_no_claims (.x12) | Refused, naming the problem: “incomplete transmission”, “SE segment count”, “interchange control number mismatch”, “too short”, “no claims found”. No claims evaluated. |
 
-## E — EDI (.edi) uploads
+### E — EDI (.edi) uploads
 
 | ID | Use case | Test files | What the app should show |
 |---|---|---|---|
@@ -58,7 +219,7 @@
 | **E2** | Alternate delimiters (`\|` and `>`) | `x12_files/edi_extension/` alternate_delimiters.edi | Translated; HighComplexityERVisit + UnauthorizedProcedure. |
 | **E3** | A file that is not X12 at all | `x12_files/edi_extension/` not_x12.edi | Refused as not X12 (“must start with ISA”). |
 
-## Z — Zip uploads
+### Z — Zip uploads
 
 | ID | Use case | Test files | What the app should show |
 |---|---|---|---|
@@ -70,7 +231,7 @@
 | **Z6** | Corrupt zip | `zip_files/` corrupt.zip | “No processable claims found”. |
 | **Z7** | More than 15,000 claims | `zip_files/over_15000_claims/` — not in git; make it with `elixir mock_data/tools/generate.exs --large 15001` | Nothing is evaluated. The message names the reason: “This batch has 15001 claims; the limit is 15000. Split the files into smaller batches and try again.” Up to 15,000 claims are evaluated normally. |
 
-## U — Upload behaviour
+### U — Upload behaviour
 
 | ID | Use case | Test files | What the app should show |
 |---|---|---|---|
@@ -83,7 +244,7 @@
 | **U7** | Void / replacement (frequency 8 / 7) | `claim_rule_checks/replacement_or_void_claim/` | Accepted: a void or replacement is not a duplicate of the original. |
 | **U8** | Re-uploading test data | Any file, with **Test upload: allow re-submission** ticked | The same file is evaluated again; the batch name ends in “(test re-submission)”. |
 
-## R — Business rules (20 active rules)
+### R — Business rules (20 active rules)
 
 | ID | Use case | Test files | What the app should show |
 |---|---|---|---|
@@ -99,7 +260,7 @@
 | **R10** | Patient age out of range / missing DOB | `claim_rule_checks/age_out_of_range_or_missing_dob/` born_1880, born_2099, missing_dob (.x12) | PatientAgeOutOfRange for 1880 and 2099; MissingRequiredFields for no date of birth. |
 | **R11** | Void / replacement against business rules | `claim_rule_checks/replacement_or_void_claim/` replacement_frequency_7, void_frequency_8 (.json and .x12) | The rules apply as to an original claim: HighValueClaim matches (the X12 files also match UnauthorizedProcedure). |
 
-## N — NPPES provider checks
+### N — NPPES provider checks
 
 | ID | Use case | Test files | What the app should show |
 |---|---|---|---|
@@ -115,7 +276,7 @@
 | **N10** | No billing NPI | `nppes_provider_checks/` missing_billing_npi.x12 | MissingRequiredFields. |
 | **N11** | Deactivated rendering provider | `nppes_provider_checks/` rendering_npi_deactivated.x12 | NPPES rejects the rendering provider: “was deactivated”. |
 
-## P — Rules page
+### P — Rules page
 
 | ID | Use case | Test files | What the app should show |
 |---|---|---|---|
@@ -148,4 +309,4 @@ Rules page) and the claims in `rules_page/redundancy_levels/claims/`, which are 
 | Copies with new claim IDs are wanted anyway | `elixir mock_data/tools/retag.exs --tag 3 --out ~/upload_round3 mock_data` writes copies whose claim IDs end in `-3`, with a matching `manifest.json`; check them with `verify.exs --suite ~/upload_round3/mock_data`. Not needed while the checkbox is ticked. |
 
 To check every file without clicking, use `scripts/test.sh` or `mock_data/tools/verify.exs`; see
-[TEST_PROCEDURE.md](TEST_PROCEDURE.md#4-run-the-use-case-tests).
+[Run the Use-Case Tests](#4-run-the-use-case-tests).

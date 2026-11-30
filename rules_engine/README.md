@@ -1,4 +1,4 @@
-# Medicaid Claims Checker DSL Engine
+# Medicaid Claims Checker Rules Engine
 
 Rules engine, in Haskell. It parses claim-checking rules written in a domain-specific language (DSL) and evaluates them against JSON claims. Its results are recommendations for a business analyst (BA), who decides.
 

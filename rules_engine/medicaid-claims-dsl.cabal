@@ -4,8 +4,9 @@ version:            0.1.0.0
 synopsis:           DSL for healthcare claims fraud detection rules
 description:        A domain-specific language allowing business analysts to write
                     predicate logic rules for examining healthcare claims to detect fraud.
--- All rights reserved; see LICENSE at the repository root.
-license:            NONE
+-- All rights reserved. LICENSE is a link to the repository root's LICENSE.
+license:            LicenseRef-Proprietary
+license-file:       LICENSE
 copyright:          (c) 2024-2026 Don Fox
 author:             Don Fox
 maintainer:         donfox1@mac.com

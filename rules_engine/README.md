@@ -270,6 +270,16 @@ above.
 The batch path does not use the ML score. `PolicyCombiner` and `MLClient`
 run only for the single-claim `/api/evaluate`.
 
+## Related docs
+
+Shared docs in [docs/](../docs/) that cover the engine:
+
+- [ARCHITECTURE.md](../docs/ARCHITECTURE.md): how the engine fits with the web app, and the request flow between them
+- [SYNTAX_GUIDE.md](../docs/SYNTAX_GUIDE.md): the rule language the engine parses and runs
+- [CONFIGURATION.md](../docs/CONFIGURATION.md): every setting, the engine's included, and TLS between the services
+- [ML_INTEGRATION_NOTES.md](../docs/ML_INTEGRATION_NOTES.md): the contract the engine uses to call an ML scorer
+- [TEST_PROCEDURE.md](../docs/TEST_PROCEDURE.md): running the engine's tests with the rest of the system's
+
 ## License
 
 Proprietary — All rights reserved.

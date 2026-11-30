@@ -206,6 +206,18 @@ mix phx.server              # http://localhost:4000
 
 Health check: `GET http://localhost:4000/api/health`
 
+## Related docs
+
+Shared docs in [docs/](../docs/) that cover the web app:
+
+- [ARCHITECTURE.md](../docs/ARCHITECTURE.md): how the web app fits with the rules engine, and the request flow between them
+- [ADMIN_GUIDE.md](../docs/ADMIN_GUIDE.md): the first admin, user accounts and password links
+- [SYNTAX_GUIDE.md](../docs/SYNTAX_GUIDE.md): the rule language BAs write on the Rules page
+- [DATABASE_ERD.md](../docs/DATABASE_ERD.md): every table the web app creates, and how they relate
+- [CONFIGURATION.md](../docs/CONFIGURATION.md): every setting, the web app's included
+- [FRONTEND_USE_CASES.md](../docs/FRONTEND_USE_CASES.md): the use cases the tests in `test/use_cases/` cover
+- [TEST_PROCEDURE.md](../docs/TEST_PROCEDURE.md): running the web app's tests with the rest of the system's
+
 ## License
 
 Proprietary — All rights reserved.

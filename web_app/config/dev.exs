@@ -57,8 +57,8 @@ config :medicaid_claims_checker, MedicaidClaimsCheckerWeb.Endpoint,
 # Enable dev routes for the dashboard
 config :medicaid_claims_checker, dev_routes: true
 
-# Do not include metadata nor timestamps in development logs
-config :logger, :default_formatter, format: "[$level] $message\n"
+# Development logs: the time and level of each line, without metadata
+config :logger, :default_formatter, format: "$time [$level] $message\n"
 
 # Set a higher stacktrace during development. Avoid configuring such
 # in production as building large stacktraces may be expensive.

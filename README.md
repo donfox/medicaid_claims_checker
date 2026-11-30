@@ -43,7 +43,7 @@ Planned for Edition 2:
 You need [Haskell Stack](https://docs.haskellstack.org/), [Elixir](https://elixir-lang.org/install.html) 1.15 or later, and PostgreSQL running locally.
 
 1. `scripts/setup.sh` builds the engine, installs the web app's dependencies, and creates, migrates and seeds the database. It is safe to run again.
-2. `scripts/start.sh` starts both services: the web app on port 4000 and the engine on port 8080. Logs go to `logs/`.
+2. `scripts/start.sh` starts both services: the web app on port 4000 and the engine on port 8080. Logs go to `logs/`, with the last five runs of each in `logs/previous/`. In development they hold login session tokens and claim IDs, so don't share them.
 3. Open `http://localhost:4000` and log in as the seeded admin, `admin` with password `AdminPassword123!` in development (see [the first admin](docs/ADMIN_GUIDE.md#the-first-admin)).
 4. `scripts/test.sh` runs the use-case tests through the app; see [docs/TESTING.md](docs/TESTING.md) for the rest.
 

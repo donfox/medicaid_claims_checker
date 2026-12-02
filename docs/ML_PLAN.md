@@ -227,7 +227,7 @@ The raw HHS Medicaid Provider Spending data (several GB, exact size confirmed be
 | `ml_model_versions` | 2 | Python training | Scoring service; web app | One row per trained version: model name (the catalogue name), version, data years, test results, model card link, status `candidate`, `active` or `retired` |
 | `ml_provider_scores` | 3 | Python training | Scoring service | One row per provider per model version (~1 million per version): NPI, score, top reasons, peer group, or *not assessed* with the reason |
 | `claim_ml_results` | 3–4 | Web app, from the engine's reply | Claim page; Python (labels) | One row per claim per model: model and version, score, band, reasons, or *not assessed* |
-| `claim_reviews` | 4 (or earlier, see decisions below) | Web app, when a BA decides or signs off | Claim page, review queue, reports; Python (labels for models 9–10) | Claim, BA, outcome, agree or disagree per triggered rule, note, time, why the claim was reviewed (*flagged*, *not assessed* or *random audit*), the review a sign-off confirms, and a snapshot of the rule findings and ML scores shown when deciding. Rows are added, never changed. |
+| `claim_reviews` | Before or alongside the ML work (see decisions below) | Web app, when a BA decides or signs off | Claim page, review queue, reports; Python (labels for models 9–10) | Claim, BA, outcome, agree or disagree per triggered rule, note, time, why the claim was reviewed (*flagged*, *not assessed* or *random audit*), the review a sign-off confirms, and a snapshot of the rule findings and ML scores shown when deciding. Rows are added, never changed. |
 
 Python reads `nppes_providers` straight from Postgres for peer groups, so nothing is copied.
 
@@ -303,7 +303,7 @@ Python reads `nppes_providers` straight from Postgres for peer groups, so nothin
 ### Phase 4: show it in the app
 
 - On each claim, the ML finding appears as a recommendation: band, score, top reasons, model version. A claim the model could not assess is shown as such.
-- The BA's decision on a claim is stored in `claim_reviews` with the model version that scored it, unless that table was built earlier. Final decisions become training labels for future retraining.
+- The BA's decision on a claim is stored in `claim_reviews` (built earlier, see [decision 4](#decisions-on-the-database)) with the model version that scored it. Final decisions become training labels for future retraining.
 - The random audit sample starts (see [Limits of the whole system](#limits-of-the-whole-system)).
 - BillingPatternAnomalyModel moves from *Not connected* to *Active* in the catalogue.
 
@@ -400,12 +400,12 @@ With these rules the LLM step can later move to its own service if needed, for e
 
 ## Decisions on the database
 
-Open. Each has a recommendation.
+Decided 2026-12-01: each recommendation was accepted.
 
-1. **Who loads the exclusion list?** Recommended: an Elixir importer built like the NPPES refresh, with a monthly schedule and a status panel in Settings. The ExcludedProvider rule needs the table whether or not ML runs; Python only reads it.
-2. **Where do ML results go?** Recommended: the separate `claim_ml_results` table, not the engine's `evaluation_report` on `edi_files`, so each model's version stays queryable for training labels and audits.
-3. **What can Python access?** Recommended: its own Postgres login that can read `nppes_providers`, `leie_exclusions` and the outcome columns of `claim_reviews`, and write only the `ml_*` tables. It cannot read a review's note or snapshot, because a BA's free-text note may mention a member. No access to `edi_files` until models 6–8; those rows hold patient data, so that access is a separate decision made then.
-4. **When is `claim_reviews` built?** It is the missing piece of Edition 2's "the system recommends, a BA decides": the app has nowhere to record a decision today. The design is in [BA claim review](#ba-claim-review). It could be built before or alongside the ML work rather than in Phase 4.
+1. **Who loads the exclusion list?** The web app: an Elixir importer built like the NPPES refresh, with a monthly schedule and a status panel in Settings. The ExcludedProvider rule needs the table whether or not ML runs; Python only reads it.
+2. **Where do ML results go?** The separate `claim_ml_results` table, not the engine's `evaluation_report` on `edi_files`, so each model's version stays queryable for training labels and audits.
+3. **What can Python access?** Its own Postgres login that can read `nppes_providers`, `leie_exclusions` and the outcome columns of `claim_reviews`, and write only the `ml_*` tables. It cannot read a review's note or snapshot, because a BA's free-text note may mention a member. No access to `edi_files` until models 6–8; those rows hold patient data, so that access is a separate decision made then.
+4. **When is `claim_reviews` built?** It is the missing piece of Edition 2's "the system recommends, a BA decides": the app has nowhere to record a decision today. The design is in [BA claim review](#ba-claim-review). It is built before or alongside the ML work, not left to Phase 4, after `audit_events` (see its build order).
 
 ## BA claim review
 

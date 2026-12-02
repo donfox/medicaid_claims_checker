@@ -17,7 +17,8 @@ defmodule MedicaidClaimsCheckerWeb.UseCaseCase do
   Setup per test (all inside the test's database sandbox):
 
     * runs `priv/repo/seeds.exs`, so the business rules are the seeded ones
-    * loads `test_data/nppes_extract.json`, the registry rows for every NPI
+    * loads `test_data/nppes_extract.json` and `test_data/leie_extract.json`,
+      the registry and exclusion-list rows for every NPI
       the test data uses
     * points the app at the engine (RULE_ENGINE_URL, RULE_ENGINE_SECRET)
       and turns on evaluation after upload, which plain tests skip
@@ -75,6 +76,7 @@ defmodule MedicaidClaimsCheckerWeb.UseCaseCase do
 
     ExUnit.CaptureIO.capture_io(fn -> Code.eval_file(seeds_path()) end)
     load_nppes_extract()
+    load_leie_extract()
 
     user = AccountsFixtures.user_fixture()
     %{conn: MedicaidClaimsCheckerWeb.ConnCase.log_in_user(Phoenix.ConnTest.build_conn(), user)}
@@ -116,6 +118,26 @@ defmodule MedicaidClaimsCheckerWeb.UseCaseCase do
       end)
 
     Repo.insert_all(NppesProvider, rows)
+  end
+
+  # The OIG exclusion list (LEIE) rows for the test data's NPIs, so the
+  # ExcludedProvider check sees the same entries as the running app.
+  defp load_leie_extract do
+    now = DateTime.utc_now() |> DateTime.truncate(:second)
+    date = fn nil -> nil; s -> Date.from_iso8601!(s) end
+    dates = ~w(dob exclusion_date reinstatement_date waiver_date removed_on)
+
+    rows =
+      TestData.read!("leie_extract.json")
+      |> Jason.decode!()
+      |> Map.fetch!("exclusions")
+      |> Enum.map(fn e ->
+        e
+        |> Map.new(fn {k, v} -> {String.to_atom(k), if(k in dates, do: date.(v), else: v)} end)
+        |> Map.merge(%{inserted_at: now, updated_at: now})
+      end)
+
+    Repo.insert_all(MedicaidClaimsChecker.Leie.Exclusion, rows)
   end
 
   # --- manifest.json ---
@@ -166,6 +188,7 @@ defmodule MedicaidClaimsCheckerWeb.UseCaseCase do
     "dropped_provider.json" => "N9",
     "missing_billing_npi.x12" => "N10",
     "rendering_npi_deactivated.x12" => "N11",
+    "excluded_provider.json" => "N12",
     "redundancy_levels" => "P2",
     "clean_claim" => "R1",
     "each_rule_alone" => "R2",
@@ -298,6 +321,16 @@ defmodule MedicaidClaimsCheckerWeb.UseCaseCase do
         assert got.nppes != "ok" and String.contains?(got.nppes, reason),
                "#{id}: NPPES #{inspect(got.nppes)}, expected #{inspect(reason)}"
     end
+
+    # No "excluded" in the manifest means no ExcludedProvider rejection.
+    case exp["excluded"] || "ok" do
+      "ok" ->
+        assert got.excluded == "ok", "#{id}: ExcludedProvider #{inspect(got.excluded)}, expected ok"
+
+      reason ->
+        assert got.excluded != "ok" and String.contains?(got.excluded, reason),
+               "#{id}: ExcludedProvider #{inspect(got.excluded)}, expected #{inspect(reason)}"
+    end
   end
 
   # Replaces the active business rules with one rule holding a whole rules
@@ -322,7 +355,7 @@ defmodule MedicaidClaimsCheckerWeb.UseCaseCase do
   evaluation. `files` are test_data paths or `{name, content}` pairs.
 
   Returns the view, the upload message, the batches the upload created and
-  `claims`: claim_id => %{status, matched, not_checked, nppes, file}, with
+  `claims`: claim_id => %{status, matched, not_checked, nppes, excluded, file}, with
   rule names as the database names them.
   """
   def upload(conn, files) do
@@ -386,7 +419,8 @@ defmodule MedicaidClaimsCheckerWeb.UseCaseCase do
     |> Enum.flat_map(&Claims.list_files_for_batch(&1.id))
     |> Map.new(fn f ->
       results = (f.evaluation_report || %{})["results"] || []
-      {nppes, rules} = Enum.split_with(results, &(&1["resultRuleName"] == "NPPESProviderLookup"))
+      {nppes, results} = Enum.split_with(results, &(&1["resultRuleName"] == "NPPESProviderLookup"))
+      {excluded, rules} = Enum.split_with(results, &(&1["resultRuleName"] == "ExcludedProvider"))
       name = &Map.get(names, &1["resultRuleName"], &1["resultRuleName"])
 
       {f.json_output["claim_id"],
@@ -395,14 +429,14 @@ defmodule MedicaidClaimsCheckerWeb.UseCaseCase do
          status: f.status,
          matched: rules |> Enum.filter(& &1["resultMatched"]) |> MapSet.new(name),
          not_checked: rules |> Enum.filter(& &1["resultUndecided"]) |> MapSet.new(name),
-         nppes:
-           case nppes do
-             [] -> "ok"
-             [r | _] -> r["resultDetails"]
-           end
+         nppes: provider_finding(nppes),
+         excluded: provider_finding(excluded)
        }}
     end)
   end
+
+  defp provider_finding([]), do: "ok"
+  defp provider_finding([r | _]), do: r["resultDetails"]
 
   # The engine reports rules by their DSL name (RULE high_value_claim); the
   # manifest uses the database name (HighValueClaim). A rules-file rule has

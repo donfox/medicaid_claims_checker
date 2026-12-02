@@ -10,8 +10,9 @@
 #
 # Providers are real: names, NPIs, primary taxonomies and practice addresses
 # from the NPI Registry (checked 2026-10-19). Exceptions, all named in the
-# claim's sample_notes: the deliberately invalid NPIs, and the deactivated
-# and dropped NPIs, for which CMS publishes no address. Patients, member IDs,
+# claim's sample_notes: the deliberately invalid NPIs, the deactivated
+# and dropped NPIs, for which CMS publishes no address, and the excluded
+# provider, whose address is the one on the OIG exclusion list (LEIE). Patients, member IDs,
 # tax IDs and authorization numbers are synthetic.
 #
 # Check results with test_data/tools/verify.exs.
@@ -77,6 +78,12 @@ defmodule Samples do
     # Dropped from the NPPES file (dropped_on 2026-10-18 in the dev registry).
     # The registry API no longer returns it, so the address is synthetic.
     dropped: {"1093462368", "BLACK, NEDDA", "1041C0700X", "100 TEST AVE", "CHICAGO", "IL", "60601"},
+    # On the OIG exclusion list (LEIE) since 2023-01-19, exclusion type
+    # 1128a1; still active in NPPES. An organization, so no person is named.
+    # Address from the LEIE entry.
+    excluded:
+      {"1548548597", "BROOKS BEHAVIORAL HEALTH CENTER LLC", "251S00000X", "517 S TONOPAH DRIVE", "LAS VEGAS", "NV",
+       "89106"},
     # Deliberately invalid NPIs.
     bad_format: {"1234567", "UNREGISTERED BILLING ENTITY", "208D00000X", "100 TEST AVE", "CHICAGO", "IL", "60601"},
     # Kevin Lane's NPI with the last digit mistyped: fails the Luhn check.
@@ -592,6 +599,17 @@ samples = [
      notes: "1999999992 passes the check digit, so no rule matches, but no such NPI exists. Name and address are made up."),
    {[], "not found in NPPES"}},
 
+  {"nppes_provider_checks", "excluded_provider", "NPI on the OIG exclusion list (LEIE), still active in NPPES",
+   Samples.claim("MOCK-LEIE-EXCLUDED", :excluded,
+     patient: 2,
+     dx: ["F411"],
+     lines: [{tue, "90834", 160}],
+     notes:
+       "Brooks Behavioral Health Center LLC (NPI 1548548597) has been on the OIG exclusion list since " <>
+         "2023-01-19 but is still active in NPPES, so the NPPES check passes and ExcludedProvider rejects " <>
+         "the claim. Needs the LEIE loaded. No business rule matches."),
+   {[], "ok", "on the OIG exclusion list"}},
+
   # ------------------------------------------------- 837I and 837D layouts
   {"json_files", "dental_837d", "837D-style JSON claim (procedure qualifier AD, tooth number); clean",
    Samples.claim("MOCK-DENTAL-001", :awad,
@@ -830,14 +848,22 @@ batches = [
 # Returned to ../tools/generate.exs, which writes the files and the manifest.
 json = fn term -> Samples.pretty_json(term) <> "\n" end
 expect = fn id, matched, nppes -> %{"claim_id" => id, "matched" => Enum.sort(matched), "nppes" => nppes} end
+
+# A case's expectation is {matched, nppes} or {matched, nppes, excluded}:
+# "excluded" (text the ExcludedProvider rejection must contain) is written
+# only when expected; without it the claim must have no such rejection.
+expect_case = fn
+  id, {matched, nppes} -> expect.(id, matched, nppes)
+  id, {matched, nppes, excluded} -> Map.put(expect.(id, matched, nppes), "excluded", excluded)
+end
 p2 = "rules_page/redundancy_levels"
 
-Enum.map(samples, fn {dir, name, purpose, c, {matched, nppes}} ->
+Enum.map(samples, fn {dir, name, purpose, c, expected} ->
   %{
     "file" => "#{dir}/#{name}.json",
     "purpose" => purpose,
     "content" => json.(c),
-    "expect" => %{"claims" => [expect.(c["claim_id"], matched, nppes)]}
+    "expect" => %{"claims" => [expect_case.(c["claim_id"], expected)]}
   }
 end) ++
   Enum.map(redundancy, fn {name, purpose, c, matched} ->

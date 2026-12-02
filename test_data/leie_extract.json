@@ -1,0 +1,27 @@
+{
+  "about": "OIG exclusion list (LEIE) rows for the NPIs in test_data, from the dev database. Written by export_nppes_extract.exs.",
+  "exclusions": [
+    {
+      "state": "NV",
+      "zip": "89106",
+      "address": "517 S TONOPAH DRIVE",
+      "general": "OTHER BUSINESS",
+      "first_name": null,
+      "last_name": null,
+      "npi": "1548548597",
+      "row_key": "193d782565583822967b4f0090ac7ceadcad944efbcb976ac074bda3fdc3afb0",
+      "middle_name": null,
+      "business_name": "BROOKS BEHAVIORAL HEALTH CENTE",
+      "specialty": "MENTAL/BEHAVIORAL HE",
+      "upin": null,
+      "dob": null,
+      "city": "LAS VEGAS",
+      "exclusion_type": "1128a1",
+      "exclusion_date": "2023-01-19",
+      "reinstatement_date": null,
+      "waiver_date": null,
+      "waiver_state": null,
+      "removed_on": null
+    }
+  ]
+}

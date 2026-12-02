@@ -39,7 +39,7 @@ test/medicaid_claims_checker/x12/claim_splitter_test.exs
 
 Two folders under `test/` have no match in `lib/`:
 
-- `test/use_cases/`: the end-to-end tests of the 59 use cases, one file per group. They need the engine, so a plain `mix test` skips them; `scripts/test.sh` from the repository root runs them.
+- `test/use_cases/`: the end-to-end tests of the 60 use cases, one file per group. They need the engine, so a plain `mix test` skips them; `scripts/test.sh` from the repository root runs them.
 - `test/support/`: setup shared by the tests: `conn_case.ex` (tests of pages), `data_case.ex` (tests that use the database), `use_case_case.ex` (the use-case tests), `test_data.ex` (paths into `../test_data/`), and `fixtures/`, which despite the name is code that creates test users, not data.
 
 ## How a Batch of Claims Is Processed

@@ -32,7 +32,7 @@ $50,000, so it must not match.
 | `x12_files/edi_extension/` | E1–E3 | Uploading `.edi` files: alternate delimiters, a file that isn't X12 |
 | `zip_files/` | Z1–Z7 | Uploading `.zip` files: mixed contents, path traversal, the 15,000-claim limit |
 | `claim_rule_checks/` | R1–R11 | What the 20 business rules match |
-| `nppes_provider_checks/` | N1–N11 | The NPPES provider check: malformed, unissued, deactivated, reactivated, dropped NPIs |
+| `nppes_provider_checks/` | N1–N12 | The provider checks: malformed, unissued, deactivated, reactivated, dropped NPIs (NPPES), and an excluded provider (LEIE) |
 | `rules_page/` | P1–P4 | Rule files for the Rules page |
 | `converter_output/` | none | Inputs for one internal processing step (see below); never uploaded |
 | `test_case_generators/` | none | The case definitions `tools/generate.exs` builds the test files from |
@@ -100,6 +100,7 @@ different results; `manifest.json` has each one's.
 | N9 | `nppes_provider_checks/dropped_provider.json` | NPI dropped from the NPPES file (needs the October 2026 import) |
 | N10 | `nppes_provider_checks/missing_billing_npi.x12` | No billing NPI |
 | N11 | `nppes_provider_checks/rendering_npi_deactivated.x12` | Valid billing NPI, deactivated rendering provider |
+| N12 | `nppes_provider_checks/excluded_provider.json` | Provider on the OIG exclusion list (LEIE) but active in NPPES: ExcludedProvider rejects |
 | P1 | `rules_page/feature_examples.dsl` | DSL features the business rules don't use |
 | P2 | `rules_page/redundancy_levels/` | `redundancy_levels.dsl` and the claims written for it (`claims/`) |
 | P3 | `rules_page/missing_then.dsl` | A rule with a syntax error: shown as an issue, not saved |
@@ -205,11 +206,12 @@ evaluated by an engine the script starts. It also covers the hand-written
 files and the use cases with no file of their own (U1–U8, N1, R8). The tests
 are in `web_app/test/use_cases/`; see [docs/TESTING.md](../docs/TESTING.md).
 
-### `nppes_extract.json`
+### `nppes_extract.json` and `leie_extract.json`
 
-The NPPES registry rows for every NPI in the test data, copied from the dev
-database, which `scripts/test.sh` loads into the empty test database. Rewrite it
-after an NPPES re-import or after adding a provider to the test data:
+The NPPES registry rows and the OIG exclusion list (LEIE) rows for every NPI in
+the test data, copied from the dev database, which `scripts/test.sh` loads into
+the empty test database. Rewrite both after an NPPES or LEIE re-import or after
+adding a provider to the test data:
 
 ```bash
 cd web_app && mix run --no-start ../test_data/tools/export_nppes_extract.exs

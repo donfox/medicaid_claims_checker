@@ -69,7 +69,7 @@ Running and administering:
 
 Testing:
 
-- [Testing](docs/TESTING.md): running the tests and checking a local setup; the 59 use cases to test in the running app, with each one's test files and expected result; and how to upload the same files round after round
+- [Testing](docs/TESTING.md): running the tests and checking a local setup; the 60 use cases to test in the running app, with each one's test files and expected result; and how to upload the same files round after round
 
 Planning:
 

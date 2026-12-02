@@ -1,8 +1,9 @@
 # Runs every generated file in test_data/ (the files listed in its
 # manifest.json) through the same steps as a manual upload (zip extraction,
 # transaction-set and claim splitting, X12 conversion, normalization), then
-# the NPPES check and the rules engine with the active business rules from the
-# dev database, and compares the outcome with the manifest.
+# the NPPES and exclusion-list (LEIE) checks and the rules engine with the
+# active business rules from the dev database, and compares the outcome with
+# the manifest.
 #
 # It uses the web app's own parsing code, so run it with mix from
 # web_app:
@@ -21,7 +22,7 @@
 # with "rules" is evaluated against that rules file instead of the database
 # rules.
 #
-# Needs Postgres (dev DB with seeded rules and an imported NPPES registry)
+# Needs Postgres (dev DB with seeded rules, an imported NPPES registry and the LEIE)
 # and, except with --large, the engine at
 # RULE_ENGINE_URL (default http://localhost:8080).
 #
@@ -215,6 +216,7 @@ folder_ids = %{
   "dropped_provider.json" => "N9",
   "missing_billing_npi.x12" => "N10",
   "rendering_npi_deactivated.x12" => "N11",
+  "excluded_provider.json" => "N12",
   "rules_page" => "P",
   "redundancy_levels" => "P2",
   "claim_rule_checks" => "R",
@@ -280,11 +282,21 @@ outcome_by_claim =
         {:reject, reason} -> reason
       end
 
+    # As the evaluator does, only while the rule isn't switched off.
+    excluded =
+      with true <- Claims.provider_check_on?("ExcludedProvider"),
+           {:reject, reason} <- Claims.check_excluded_providers(claim) do
+        reason
+      else
+        _ -> "ok"
+      end
+
     {claim["claim_id"],
      %{
        matched: names.(& &1["resultMatched"]),
        not_checked: names.(& &1["resultUndecided"]),
        nppes: nppes,
+       excluded: excluded,
        active: active,
        strict: strict
      }}
@@ -321,8 +333,19 @@ check_claim = fn exp ->
         if exp["nppes"] == "ok", do: got.nppes == "ok",
         else: got.nppes != "ok" and String.contains?(got.nppes, exp["nppes"])
 
-      if nppes_ok, do: problems,
-      else: problems ++ ["#{id}: NPPES #{inspect(got.nppes)}, expected #{inspect(exp["nppes"])}"]
+      problems =
+        if nppes_ok, do: problems,
+        else: problems ++ ["#{id}: NPPES #{inspect(got.nppes)}, expected #{inspect(exp["nppes"])}"]
+
+      # No "excluded" in the manifest means no ExcludedProvider rejection.
+      want_excluded = exp["excluded"] || "ok"
+
+      excluded_ok =
+        if want_excluded == "ok", do: got.excluded == "ok",
+        else: got.excluded != "ok" and String.contains?(got.excluded, want_excluded)
+
+      if excluded_ok, do: problems,
+      else: problems ++ ["#{id}: ExcludedProvider #{inspect(got.excluded)}, expected #{inspect(want_excluded)}"]
   end
 end
 

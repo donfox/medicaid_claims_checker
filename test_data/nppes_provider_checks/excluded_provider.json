@@ -1,0 +1,85 @@
+{
+  "authorization": { "authorization_number": null },
+  "billing_provider": {
+    "address": {
+      "city": "LAS VEGAS",
+      "state": "NV",
+      "street": "517 S TONOPAH DRIVE",
+      "zip": "89106"
+    },
+    "name": "BROOKS BEHAVIORAL HEALTH CENTER LLC",
+    "npi": "1548548597",
+    "tax_id": "901418003",
+    "taxonomy": "251S00000X"
+  },
+  "claim_details": {
+    "facility_type_code": null,
+    "frequency_code": "1",
+    "place_of_service": "11"
+  },
+  "claim_id": "MOCK-LEIE-EXCLUDED",
+  "claim_totals": { "total_charges": 160.0 },
+  "diagnosis_codes": [
+    {
+      "code": "F411",
+      "qualifier": "ABK"
+    }
+  ],
+  "financial": { "claim_amount": 160.0 },
+  "patient": {
+    "date_of_birth": "1989-02-17",
+    "gender": "F",
+    "name": {
+      "first": "ELENA",
+      "last": "VASQUEZ",
+      "middle": "M"
+    }
+  },
+  "payer": {
+    "name": "STATE MEDICAID PROGRAM",
+    "payer_id": "STMED01"
+  },
+  "provider": {
+    "name": "BROOKS BEHAVIORAL HEALTH CENTER LLC",
+    "npi": "1548548597",
+    "tax_id": "901418003",
+    "taxonomy": "251S00000X",
+    "tenure_days": 2400
+  },
+  "rendering_provider": null,
+  "sample_notes": "Brooks Behavioral Health Center LLC (NPI 1548548597) has been on the OIG exclusion list since 2023-01-19 but is still active in NPPES, so the NPPES check passes and ExcludedProvider rejects the claim. Needs the LEIE loaded. No business rule matches.",
+  "service_lines": [
+    {
+      "charge_amount": 160.0,
+      "date_of_service": "2026-09-15",
+      "diagnosis_pointer": "1",
+      "line_number": 1,
+      "place_of_service": "11",
+      "procedure_code": "90834",
+      "procedure_qualifier": "HC",
+      "revenue_code": null,
+      "tooth_info": null,
+      "unit_type": "UN",
+      "units": 1
+    }
+  ],
+  "subscriber": {
+    "address": {
+      "city": "LAS VEGAS",
+      "state": "NV",
+      "street": "100 MAIN ST",
+      "zip": "89106"
+    },
+    "date_of_birth": "1989-02-17",
+    "first_name": "ELENA",
+    "gender": "F",
+    "group_number": null,
+    "last_name": "VASQUEZ",
+    "member_id": "MCD236685670",
+    "middle_name": "M",
+    "payer_responsibility": "P",
+    "relationship_code": "18"
+  },
+  "transaction_type": "837P"
+}
+

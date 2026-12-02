@@ -119,19 +119,6 @@
       "dropped_on": null
     },
     {
-      "state": "TX",
-      "npi": "1003003146",
-      "entity_type": 2,
-      "provider_name": "THE INSTITUTE FOR REHABILITATION AND RESEARCH",
-      "credential": null,
-      "taxonomy": "283X00000X",
-      "enumeration_date": "2007-10-03",
-      "deactivation_date": null,
-      "reactivation_date": null,
-      "last_update_date": "2014-07-01",
-      "dropped_on": null
-    },
-    {
       "state": "IN",
       "npi": "1003003229",
       "entity_type": 2,
@@ -358,7 +345,7 @@
       "entity_type": 1,
       "provider_name": "BAYER-GARNER, ILENE",
       "credential": "MD",
-      "taxonomy": "193200000X",
+      "taxonomy": "207ND0900X",
       "enumeration_date": "2006-01-11",
       "deactivation_date": null,
       "reactivation_date": null,
@@ -377,6 +364,19 @@
       "reactivation_date": null,
       "last_update_date": "2025-03-25",
       "dropped_on": "2026-10-18"
+    },
+    {
+      "state": "NV",
+      "npi": "1548548597",
+      "entity_type": 2,
+      "provider_name": "BROOKS BEHAVIORAL HEALTH CENTER LLC",
+      "credential": null,
+      "taxonomy": "251S00000X",
+      "enumeration_date": "2011-07-25",
+      "deactivation_date": null,
+      "reactivation_date": null,
+      "last_update_date": "2014-11-14",
+      "dropped_on": null
     }
   ]
 }

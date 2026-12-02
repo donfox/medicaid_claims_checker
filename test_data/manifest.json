@@ -1202,6 +1202,20 @@
       "expect": {
         "claims": [
           {
+            "claim_id": "MOCK-LEIE-EXCLUDED",
+            "excluded": "on the OIG exclusion list",
+            "matched": [],
+            "nppes": "ok"
+          }
+        ]
+      },
+      "file": "nppes_provider_checks/excluded_provider.json",
+      "purpose": "NPI on the OIG exclusion list (LEIE), still active in NPPES"
+    },
+    {
+      "expect": {
+        "claims": [
+          {
             "claim_id": "NONPI01",
             "matched": [
               "MissingRequiredFields"

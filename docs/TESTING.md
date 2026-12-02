@@ -92,7 +92,8 @@ tests live in `web_app/test/use_cases/`, one file per group, each test tagged
 with its use-case ID. `scripts/test.sh` starts its own engine on port 8092 (another with
 `TEST_ENGINE_PORT=...`) and stops it afterwards, so a running `scripts/start.sh` is left
 alone. The tests use the test database, with the registry rows for the test data's
-NPIs loaded from `test_data/nppes_extract.json`, so the dev database is untouched.
+NPIs loaded from `test_data/nppes_extract.json` and their exclusion-list rows from
+`test_data/leie_extract.json`, so the dev database is untouched.
 
 A plain `mix test` skips them (they need the engine).
 
@@ -172,19 +173,19 @@ Use this list as the final go/no-go check:
 > Fetch Source page (`http://localhost:4000/`, Manual Upload and Jobs History) and the Rules page (`/rules`). Each use
 > case names its test files and what the app should show. Engine-only checks are out of scope.
 
-**59** use cases · **59** with test data · **59** checked automatically by `scripts/test.sh`
+**60** use cases · **60** with test data · **60** checked automatically by `scripts/test.sh`
 
 ### Before you start
 
-- The engine and the web app are running (`scripts/start.sh`); the dev database has the 20 seeded active rules and the October 2026
-  NPPES import.
+- The engine and the web app are running (`scripts/start.sh`); the dev database has the 20 seeded active rules, the October 2026
+  NPPES import and the OIG exclusion list (LEIE, Admin page → LEIE Exclusion List).
 - Leave **Test upload: allow re-submission** ticked on the upload page so files can be uploaded again (see
   [Uploading the same files again](#uploading-the-same-files-again)). Untick it only for U4–U6.
 - Every path below is relative to `test_data/`. Each use case has its own folder, `<group>/<ID>_<name>/`; the table names
   the folder and the files in it. The exact expected result of every generated file is in `test_data/manifest.json`.
 - Use cases with no folder of their own (N1, R8, U1–U8) use files from other folders.
 - A claim “matches” a rule when the rule fires on it; “Clean” means no rule matches and the NPPES check passes.
-- `scripts/test.sh` runs all 59 through the real pages; `scripts/test.sh R5 N7` runs only those.
+- `scripts/test.sh` runs all 60 through the real pages; `scripts/test.sh R5 N7` runs only those.
 
 ### J — JSON uploads
 
@@ -260,7 +261,7 @@ Use this list as the final go/no-go check:
 | **R10** | Patient age out of range / missing DOB | `claim_rule_checks/age_out_of_range_or_missing_dob/` born_1880, born_2099, missing_dob (.x12) | PatientAgeOutOfRange for 1880 and 2099; MissingRequiredFields for no date of birth. |
 | **R11** | Void / replacement against business rules | `claim_rule_checks/replacement_or_void_claim/` replacement_frequency_7, void_frequency_8 (.json and .x12) | The rules apply as to an original claim: HighValueClaim matches (the X12 files also match UnauthorizedProcedure). |
 
-### N — NPPES provider checks
+### N — Provider checks (NPPES and the exclusion list)
 
 | ID | Use case | Test files | What the app should show |
 |---|---|---|---|
@@ -275,6 +276,7 @@ Use this list as the final go/no-go check:
 | **N9** | Provider dropped from the NPPES file | `nppes_provider_checks/` dropped_provider.json | “has not been in the NPPES file since …” (needs the October 2026 import). |
 | **N10** | No billing NPI | `nppes_provider_checks/` missing_billing_npi.x12 | MissingRequiredFields. |
 | **N11** | Deactivated rendering provider | `nppes_provider_checks/` rendering_npi_deactivated.x12 | NPPES rejects the rendering provider: “was deactivated”. |
+| **N12** | Provider on the OIG exclusion list (LEIE), still active in NPPES | `nppes_provider_checks/` excluded_provider.json | NPPES passes; ExcludedProvider rejects: “is on the OIG exclusion list (LEIE) from 2023-01-19”; Critical risk (needs the LEIE loaded). |
 
 ### P — Rules page
 

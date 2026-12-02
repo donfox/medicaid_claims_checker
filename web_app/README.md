@@ -132,7 +132,8 @@ rule results as well.
 - Manual file upload with in-process X12/EDI-to-JSON translation (supports `.json`, `.x12`, `.edi`, `.zip`)
   - Every file holds one or more claims. A `.json` file holds one claim (an object with `claim_id`, or the X12 converter's output with a `claim` object) or a list of them (`[...]` or `{"claims": [...]}`); claims from a multi-claim file are listed as `<file>_<claim_id>.json`, as split X12 claims are. Files with no claim, and list entries that are not claims, are refused and named in the upload message
 - NPPES provider database with configurable auto-refresh (weekly by default)
-- OIG exclusion list (LEIE) with monthly auto-refresh, on the Admin page; not yet used by a check
+- OIG exclusion list (LEIE) with monthly auto-refresh, on the Admin page
+- Exclusion check (`ExcludedProvider`): a claim whose provider NPI was on the LEIE on the date of service gets a rejection in its report, like the NPPES check; it matches by NPI only
 - NPPES check: a claim whose provider NPI isn't in the registry, or wasn't active on the date of service, gets a rejection in its report alongside the rule results
 - Business rule catalogue with type-based management (Default Rules, BA Rules, ML Models)
 - In-browser DSL editor with real-time syntax validation and redundancy detection
@@ -187,7 +188,7 @@ cd web_app
 mix setup        # deps.get, ecto.create, ecto.migrate, seeds, assets
 ```
 
-Seed data loads 41 catalogue entries (23 Default Rules, 8 BA Rules, 10 ML Models; 10 of the Default Rules and all ML Models are "Not connected") and the DSL text for 20 of them in `business_rules`, all active. The header of `priv/repo/seeds.exs` explains what re-running the seeds overwrites.
+Seed data loads 41 catalogue entries (23 Default Rules, 8 BA Rules, 10 ML Models; 9 of the Default Rules and all ML Models are "Not connected") and the DSL text for 20 of them in `business_rules`, all active. The header of `priv/repo/seeds.exs` explains what re-running the seeds overwrites.
 
 ## Running
 

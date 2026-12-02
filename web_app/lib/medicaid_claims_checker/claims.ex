@@ -17,7 +17,7 @@ defmodule MedicaidClaimsChecker.Claims do
   BA, ML). NPPES lookup validates provider NPIs against the local registry.
   """
   import Ecto.Query
-  alias MedicaidClaimsChecker.Repo
+  alias MedicaidClaimsChecker.{Leie, Repo}
 
   alias MedicaidClaimsChecker.Claims.{
     Batch,
@@ -765,16 +765,7 @@ defmodule MedicaidClaimsChecker.Claims do
   Returns `:ok` when no NPIs are present (NPI presence is enforced elsewhere).
   """
   def validate_claim_providers(claim_json) do
-    npis =
-      [
-        ["provider", "npi"],
-        ["rendering_provider", "npi"],
-        ["claim", "rendering_provider", "npi"],
-        ["billing_provider", "npi"]
-      ]
-      |> Enum.map(&get_in(claim_json, &1))
-      |> Enum.filter(&(is_binary(&1) and String.trim(&1) != ""))
-      |> Enum.uniq()
+    npis = claim_npis(claim_json)
 
     case extract_service_dates(claim_json) do
       [] ->
@@ -788,6 +779,56 @@ defmodule MedicaidClaimsChecker.Claims do
           end
         end)
     end
+  end
+
+  @doc """
+  Checks the claim's provider NPIs (the same ones `validate_claim_providers/1`
+  checks) against the OIG exclusion list on every service date. Returns
+  `:ok`, or `{:reject, reason}` for the first NPI excluded on a service date.
+
+  Only NPIs are matched: most LEIE entries carry no NPI, so an excluded
+  provider listed without one is not caught. A claim with no service date
+  is `:ok` here; the NPPES check already rejects it.
+  """
+  def check_excluded_providers(claim_json) do
+    dates = extract_service_dates(claim_json)
+
+    claim_json
+    |> claim_npis()
+    |> Enum.find_value(:ok, fn npi ->
+      case Leie.check_npi(npi, dates) do
+        :ok -> nil
+        {:excluded, exclusion, date} -> {:reject, exclusion_reason(npi, exclusion, date)}
+      end
+    end)
+  end
+
+  defp exclusion_reason(npi, exclusion, date) do
+    base =
+      "Provider NPI #{npi} is on the OIG exclusion list (LEIE) from #{exclusion.exclusion_date} " <>
+        "(exclusion type #{exclusion.exclusion_type}), service rendered on #{date}"
+
+    case exclusion.removed_on do
+      nil -> base
+      removed -> base <> "; OIG stopped listing it on #{removed}, so it may have been reinstated by then"
+    end
+  end
+
+  @doc "True when the named catalogue entry exists and is Active."
+  def catalogue_entry_active?(name) do
+    Repo.exists?(from(r in RuleCatalogue, where: r.name == ^name and r.status == "Active"))
+  end
+
+  defp claim_npis(claim_json) do
+    [
+      ["provider", "npi"],
+      ["rendering_provider", "npi"],
+      ["claim", "rendering_provider", "npi"],
+      ["billing_provider", "npi"]
+    ]
+    |> Enum.map(&get_in(claim_json, &1))
+    |> Enum.filter(&(is_binary(&1) and String.trim(&1) != ""))
+    |> Enum.uniq()
   end
 
   defp extract_service_dates(claim_json) do

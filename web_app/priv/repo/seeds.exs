@@ -324,7 +324,7 @@ new_default_rules = [
     inserted_at: now,
     updated_at: now
   },
-  # Not connected until their data is loaded: CMS tables, the LEIE, member
+  # Not connected until their data is loaded: CMS tables, member
   # claim history, a query over a provider's claims, or a state setting. They have no DSL text yet.
   %{
     name: "UnitsOfServiceLimit",
@@ -365,12 +365,14 @@ new_default_rules = [
     inserted_at: now,
     updated_at: now
   },
+  # Done in Elixir before the engine is called (Claims.check_excluded_providers,
+  # run from Evaluator), because it reads the leie_exclusions table.
   %{
     name: "ExcludedProvider",
     description:
-      "Flags claims whose billing or servicing provider is on the OIG exclusion list (LEIE); needs the LEIE table",
+      "Rejects claims whose provider NPI was on the OIG exclusion list (LEIE) on the date of service; matches by NPI only, which most LEIE entries lack",
     entry_type: "Default Rule",
-    status: "Not connected",
+    status: "Active",
     editable: false,
     removable: false,
     redundant: false,
@@ -454,8 +456,9 @@ Repo.insert_all(
 
 # --- Default Rules: DSL text (business_rules) ---
 # The logic for 12 of the 23 Default Rules; NPPESProviderLookup and
-# DuplicateClaims are covered in the note on default_catalogue_entries, and
-# the nine Not connected rules in new_default_rules have no DSL text yet. The engine gets this text together with
+# DuplicateClaims are covered in the note on default_catalogue_entries,
+# ExcludedProvider is done in Elixir, and the eight Not connected rules in
+# new_default_rules have no DSL text yet. The engine gets this text together with
 # the BA Rules' text (Evaluator.gather_rules_text/0).
 
 default_business_rules = [

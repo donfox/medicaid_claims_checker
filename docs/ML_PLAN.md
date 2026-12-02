@@ -49,7 +49,7 @@ These came up as ML ideas but follow fixed published tables or simple thresholds
 | Unbundling | CMS NCCI code-pair edits | `UnbundledProcedurePair` |
 | Place of service | CMS place-of-service validity per code | `PlaceOfServiceMismatch` |
 | Near-duplicate claims | Same provider, member, date and code, with a different amount | `DuplicateClaims` (widened) |
-| Excluded provider | Billing or servicing NPI on the LEIE table | `ExcludedProvider` |
+| Excluded provider | Billing or servicing NPI on the LEIE table. **Connected 2026-12-02**, by NPI only | `ExcludedProvider` |
 | Doctor shopping | At least N prescribers in 90 days (needs patient data) | `DoctorShopping` |
 | Card sharing | One member ID served in distant places on the same day (needs patient data) | `CardSharing` |
 | Age and sex vs. procedure | CMS age and sex edits, e.g. a pregnancy code for a male patient | `AgeSexProcedureMismatch` |

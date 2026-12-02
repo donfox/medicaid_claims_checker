@@ -880,4 +880,77 @@ defmodule MedicaidClaimsChecker.Claims.EvaluatorTest do
       assert batch_id == batch.batch_id
     end
   end
+
+  describe "evaluate_batch/1 with the ExcludedProvider rule" do
+    setup do
+      insert_active_nppes_provider("1234567893")
+      now = DateTime.utc_now() |> DateTime.truncate(:second)
+
+      Repo.insert!(%MedicaidClaimsChecker.Leie.Exclusion{
+        row_key: "excluded-test",
+        npi: "1234567893",
+        exclusion_type: "1128a1",
+        exclusion_date: ~D[2025-06-01],
+        inserted_at: now,
+        updated_at: now
+      })
+
+      create_rule!(
+        "test_rule",
+        ~s|RULE test "Test" WHEN financial.claim_amount > 0 THEN REQUIRE_REVIEW "Review";|
+      )
+
+      :ok
+    end
+
+    defp set_excluded_provider_status(status) do
+      Repo.insert!(%MedicaidClaimsChecker.Claims.RuleCatalogue{
+        name: "ExcludedProvider",
+        entry_type: "Default Rule",
+        status: status
+      })
+    end
+
+    defp evaluate_excluded_claim(bypass) do
+      Bypass.expect_once(bypass, "POST", "/api/batch-evaluate", fn conn ->
+        conn
+        |> Plug.Conn.put_resp_content_type("application/json")
+        |> Plug.Conn.resp(200, engine_response([{"LowRisk", 0, []}]))
+      end)
+
+      claim =
+        make_claim("excluded.json", 150)
+        |> put_in(["claim", "provider", "npi"], "1234567893")
+
+      batch = ingest_batch!([claim])
+      Evaluator.evaluate_batch(batch)
+      hd(Claims.list_files_for_batch(batch.id))
+    end
+
+    test "while Active, an excluded provider's claim gets a rejection and Critical risk",
+         %{bypass: bypass} do
+      set_excluded_provider_status("Active")
+      file = evaluate_excluded_claim(bypass)
+
+      assert file.status == "evaluated"
+      assert file.evaluation_report["overallRisk"] == "CriticalRisk"
+      assert Claims.flagged_for_review?(file.evaluation_report)
+
+      finding =
+        Enum.find(file.evaluation_report["results"], &(&1["resultRuleName"] == "ExcludedProvider"))
+
+      assert finding["resultMatched"]
+      assert finding["resultAction"]["tag"] == "RejectClaim'"
+      assert finding["resultDetails"] =~ "on the OIG exclusion list (LEIE) from 2025-06-01"
+      refute Enum.any?(file.evaluation_report["results"], &(&1["resultRuleName"] == "NPPESProviderLookup"))
+    end
+
+    test "while Inactive, the exclusion list is not checked", %{bypass: bypass} do
+      set_excluded_provider_status("Inactive")
+      file = evaluate_excluded_claim(bypass)
+
+      assert file.evaluation_report["overallRisk"] == "LowRisk"
+      refute Enum.any?(file.evaluation_report["results"], &(&1["resultRuleName"] == "ExcludedProvider"))
+    end
+  end
 end

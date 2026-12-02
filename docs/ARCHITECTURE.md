@@ -114,9 +114,9 @@ Syntax, MLClient, ListenConfig, Middleware → nothing in the engine
 
 1. `Evaluator` collects the text of every active rule (Default and BA Rules) and the translated `edi_files` for the batch.
 2. Before rule evaluation, `Claims.validate_claim_providers/1` checks each claim's provider NPI against `nppes_providers`.
-3. An NPI that fails the check (not in the registry, deactivated, not yet issued, or dropped from the registry on the service date) generates an `NPPESProviderLookup` rejection finding. The claim is still sent to the engine.
+3. An NPI that fails the check (not in the registry, deactivated, not yet issued, or dropped from the registry on the service date) generates an `NPPESProviderLookup` rejection finding. While the `ExcludedProvider` rule is Active, `Claims.check_excluded_providers/1` also checks the same NPIs against `leie_exclusions`; an NPI excluded on a service date generates an `ExcludedProvider` rejection finding. The claim is still sent to the engine.
 4. Claims are chunked into groups of `200` and sent to the rules engine's `/api/batch-evaluate` endpoint sequentially with `Enum.reduce_while`.
-5. NPPES findings are merged into each result from the rules engine, and any NPI rejection forces `overallRisk` to `CriticalRisk`.
+5. These provider findings are merged into each result from the rules engine, and any of them forces `overallRisk` to `CriticalRisk`.
 6. Results are written back to `edi_files` with status `evaluated`. A claim the engine returned an error for instead of a report (such as a 30-second timeout) gets status `not_assessed` and the error message: its rules were not checked, so it is never shown or counted as clean. The batch status is updated to `completed` or `failed`.
 7. Phoenix PubSub broadcasts `batch_completed` or `batch_failed` to the LiveView UI.
 
@@ -156,14 +156,15 @@ reviews.
 Items already planned are in [ML_PLAN.md](ML_PLAN.md): its logging and audit
 plan, and the [ML path's open issues](ML_PLAN.md#issues-to-resolve-before-building-the-python-service).
 
-- **Providers are not screened against the exclusion list.** The OIG's List
-  of Excluded Individuals/Entities (LEIE) names providers barred from
-  Medicaid. An excluded provider usually keeps an active NPI, so the NPPES
-  checks pass their claims: of the 8,844 NPIs on the November 2026 list,
-  7,891 are still active in NPPES. The list is now loaded into
-  `leie_exclusions` (see "LEIE Data Refresh" above), but no check reads it
-  yet: the `ExcludedProvider` rule stays "Not connected" until it does. Only
-  11% of entries carry an NPI, so the check will also need name matching.
+- **The exclusion check matches by NPI only.** The `ExcludedProvider` rule
+  rejects a claim whose provider NPI was on the OIG exclusion list (LEIE) on
+  the date of service. An excluded provider usually keeps an active NPI, so
+  without it the NPPES check passes their claims: of the 8,844 NPIs on the
+  November 2026 list, 7,891 are still active in NPPES. But only 11% of LEIE
+  entries carry an NPI. The other 89% (most of them people listed by name,
+  date of birth and address) are not caught until name matching against
+  NPPES is added. Exclusions lifted before the first import are also
+  unknown, because OIG's full file lists only current ones.
 - **Claim data is not encrypted at rest.** `edi_files` holds claims with
   patient details in plain form; only fetch-source credentials are encrypted
   (with `CLOAK_KEY`). Production needs database or disk encryption.

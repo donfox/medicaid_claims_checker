@@ -41,6 +41,38 @@ defmodule MedicaidClaimsChecker.Leie do
     )
   end
 
+  @doc """
+  Checks one NPI against the exclusion list on each service date (a `Date`
+  or a list of them). Returns `:ok`, or `{:excluded, exclusion, date}` for
+  the earliest date on which an exclusion for that NPI was in force.
+
+  An exclusion is in force from its `exclusion_date` until its
+  `reinstatement_date`, or until OIG stopped listing it (`removed_on`).
+  `removed_on` is the date of the first refresh that missed the row, up to a
+  month after the reinstatement itself, so a claim in that gap is flagged
+  and the finding says the provider may since have been reinstated.
+  """
+  def check_npi(npi, service_dates) do
+    dates = service_dates |> List.wrap() |> Enum.sort(Date)
+    exclusions = Repo.all(from(e in Exclusion, where: e.npi == ^npi, order_by: e.exclusion_date))
+
+    Enum.find_value(dates, :ok, fn date ->
+      case Enum.find(exclusions, &in_force?(&1, date)) do
+        nil -> nil
+        exclusion -> {:excluded, exclusion, date}
+      end
+    end)
+  end
+
+  @doc false
+  def in_force?(%Exclusion{} = e, date) do
+    Date.compare(e.exclusion_date, date) != :gt and
+      before?(date, e.reinstatement_date) and before?(date, e.removed_on)
+  end
+
+  defp before?(_date, nil), do: true
+  defp before?(date, limit), do: Date.compare(date, limit) == :lt
+
   def refresh_now, do: RefreshWorker.refresh_now()
 
   def get_status, do: RefreshWorker.get_status()

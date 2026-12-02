@@ -105,7 +105,7 @@ defmodule MedicaidClaimsChecker.Claims.Evaluator do
 
   defp evaluate_with_engine(batch, edi_files, rules_text) do
     claims = Enum.map(edi_files, & &1.json_output)
-    nppes_outcomes = Enum.map(edi_files, &Claims.validate_claim_providers(&1.json_output))
+    provider_findings = provider_findings(edi_files)
 
     case call_batch_evaluate(rules_text, claims) do
       {:ok, %{"batchResults" => results}} ->
@@ -117,12 +117,12 @@ defmodule MedicaidClaimsChecker.Claims.Evaluator do
           Claims.update_batch(batch, %{status: "failed"})
           broadcast_failed(batch, reason)
         else
-          [results, edi_files, nppes_outcomes]
+          [results, edi_files, provider_findings]
           |> Enum.zip()
-          |> Enum.each(fn {result, edi_file, nppes_outcome} ->
+          |> Enum.each(fn {result, edi_file, findings} ->
             Claims.update_edi_file_evaluation(
               edi_file,
-              evaluation_attrs(result, nppes_outcome)
+              evaluation_attrs(result, findings)
             )
           end)
 
@@ -235,23 +235,39 @@ defmodule MedicaidClaimsChecker.Claims.Evaluator do
     end
   end
 
+  # The provider checks done here rather than in the engine, because they read
+  # tables: for each claim, a list of {rule name, reason} for each check it
+  # fails. ExcludedProvider runs only while its catalogue entry is Active.
+  defp provider_findings(edi_files) do
+    check_exclusions? = Claims.catalogue_entry_active?("ExcludedProvider")
+
+    Enum.map(edi_files, fn %{json_output: claim} ->
+      nppes = {"NPPESProviderLookup", Claims.validate_claim_providers(claim)}
+
+      excluded =
+        if check_exclusions?, do: [{"ExcludedProvider", Claims.check_excluded_providers(claim)}], else: []
+
+      for {rule, {:reject, reason}} <- [nppes | excluded], do: {rule, reason}
+    end)
+  end
+
   # The engine returns a report for each claim, or an error when it could not
   # check the claim (e.g. {"error": "evaluation timed out after 30 s",
   # "reason": "timeout"}). A claim with an error is stored as "not_assessed",
   # never as evaluated: its rules were not checked, so it must not look clean.
-  # A provider (NPPES) rejection is still a real finding and is kept.
+  # A provider rejection (NPPES or exclusion) is still a real finding and is kept.
   # The report is a recommendation for an analyst; risk level never changes
   # the file's status.
-  defp evaluation_attrs(%{"report" => report}, nppes_outcome) when is_map(report) do
+  defp evaluation_attrs(%{"report" => report}, findings) when is_map(report) do
     report =
       report
-      |> merge_nppes_finding(nppes_outcome)
+      |> merge_provider_findings(findings)
       |> put_weighted_score()
 
     %{evaluation_report: report, status: "evaluated", processed_at: DateTime.utc_now()}
   end
 
-  defp evaluation_attrs(result, nppes_outcome) do
+  defp evaluation_attrs(result, findings) do
     message =
       case result do
         %{"error" => error} when is_binary(error) and error != "" -> error
@@ -265,15 +281,15 @@ defmodule MedicaidClaimsChecker.Claims.Evaluator do
       end
 
     report =
-      case nppes_outcome do
-        {:reject, _} ->
-          %{}
-          |> merge_nppes_finding(nppes_outcome)
-          |> put_weighted_score()
-          |> Map.put("summary", "Rules not checked: #{message}. Provider check failed.")
+      case findings do
+        [] ->
+          nil
 
         _ ->
-          nil
+          %{}
+          |> merge_provider_findings(findings)
+          |> put_weighted_score()
+          |> Map.put("summary", "Rules not checked: #{message}. Provider check failed.")
       end
 
     %{
@@ -356,15 +372,17 @@ defmodule MedicaidClaimsChecker.Claims.Evaluator do
 
   defp action_weight(_), do: 0
 
-  defp merge_nppes_finding(report, :ok), do: report
+  defp merge_provider_findings(report, []), do: report
 
-  defp merge_nppes_finding(report, {:reject, reason}) when is_map(report) do
+  defp merge_provider_findings(report, findings) do
+    Enum.reduce(findings, report, fn {rule, reason}, acc -> merge_finding(acc, rule, reason) end)
+  end
+
+  defp merge_finding(report, rule, reason) when is_map(report) do
     existing_results = report["results"] || []
 
     already_present? =
-      Enum.any?(existing_results, fn result ->
-        result["resultRuleName"] == "NPPESProviderLookup"
-      end)
+      Enum.any?(existing_results, fn result -> result["resultRuleName"] == rule end)
 
     results =
       if already_present? do
@@ -373,7 +391,7 @@ defmodule MedicaidClaimsChecker.Claims.Evaluator do
         existing_results ++
           [
             %{
-              "resultRuleName" => "NPPESProviderLookup",
+              "resultRuleName" => rule,
               "resultMatched" => true,
               "resultAction" => %{"tag" => "RejectClaim'", "contents" => reason},
               "resultDetails" => reason
@@ -395,7 +413,7 @@ defmodule MedicaidClaimsChecker.Claims.Evaluator do
     )
   end
 
-  # The engine writes the summary before the NPPES finding is added, so it is
+  # The engine writes the summary before the provider findings are added, so it is
   # rewritten from the merged counts, in the engine's wording
   # (generateSummary in rules_engine/src/Claims/Evaluator.hs).
   defp report_summary(total, matched, undecided, risk) do

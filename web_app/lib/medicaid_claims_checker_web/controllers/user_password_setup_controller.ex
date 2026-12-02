@@ -3,6 +3,7 @@ defmodule MedicaidClaimsCheckerWeb.UserPasswordSetupController do
 
   alias MedicaidClaimsChecker.Accounts
   alias MedicaidClaimsChecker.Accounts.User
+  alias MedicaidClaimsChecker.Audit
   alias MedicaidClaimsCheckerWeb.UserAuth
 
   # The page an admin's "Set your password" email links to.
@@ -23,6 +24,7 @@ defmodule MedicaidClaimsCheckerWeb.UserPasswordSetupController do
     case Accounts.set_password_with_setup_token(token, user_params) do
       {:ok, {user, expired_tokens}} ->
         UserAuth.disconnect_sessions(expired_tokens)
+        Audit.record(user, "user.password_set", target: {"user", user.id}, ip: conn.remote_ip)
 
         conn
         |> put_flash(:info, "Password set. Welcome, #{User.full_name(user)}!")

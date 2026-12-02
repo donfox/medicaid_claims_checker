@@ -46,14 +46,19 @@ defmodule MedicaidClaimsChecker.Accounts do
 
   def get_user_by_login_and_password(login, password)
       when is_binary(login) and is_binary(password) do
-    user =
-      if String.contains?(login, "@") do
-        Repo.get_by(User, email: login)
-      else
-        Repo.get_by(User, username: login)
-      end
-
+    user = get_user_by_login(login)
     if User.valid_password?(user, password), do: user
+  end
+
+  @doc """
+  Gets a user by email (a login containing "@") or username, or nil.
+  """
+  def get_user_by_login(login) when is_binary(login) do
+    if String.contains?(login, "@") do
+      Repo.get_by(User, email: login)
+    else
+      Repo.get_by(User, username: login)
+    end
   end
 
   @doc """

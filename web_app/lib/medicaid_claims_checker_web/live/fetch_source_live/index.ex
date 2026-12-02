@@ -1,7 +1,7 @@
 defmodule MedicaidClaimsCheckerWeb.FetchSourceLive.Index do
   use MedicaidClaimsCheckerWeb, :live_view
 
-  alias MedicaidClaimsChecker.Accounts
+  alias MedicaidClaimsChecker.{Accounts, Audit}
   alias MedicaidClaimsChecker.Claims
   alias MedicaidClaimsChecker.Claims.{Evaluator, Fingerprint, JsonClaim}
   alias MedicaidClaimsChecker.Ingestion
@@ -200,7 +200,9 @@ defmodule MedicaidClaimsCheckerWeb.FetchSourceLive.Index do
       end
 
     case result do
-      {:ok, _source} ->
+      {:ok, source} ->
+        record_source_saved(socket, source, password != "")
+
         {:noreply,
          socket
          |> assign(:sources, Ingestion.list_fetch_sources())
@@ -228,6 +230,11 @@ defmodule MedicaidClaimsCheckerWeb.FetchSourceLive.Index do
 
     case Ingestion.delete_fetch_source(source) do
       {:ok, _} ->
+        Audit.record(socket.assigns.current_user, "fetch_source.deleted",
+          target: {"fetch_source", source.id},
+          details: %{"name" => source.name}
+        )
+
         {:noreply,
          socket
          |> assign(:sources, Ingestion.list_fetch_sources())
@@ -240,7 +247,13 @@ defmodule MedicaidClaimsCheckerWeb.FetchSourceLive.Index do
 
   defp admin_event("toggle_source_enabled", %{"id" => id}, socket) do
     source = Ingestion.get_fetch_source!(id)
-    {:ok, _} = Ingestion.toggle_fetch_source_enabled(source)
+    {:ok, updated} = Ingestion.toggle_fetch_source_enabled(source)
+
+    Audit.record(socket.assigns.current_user, "fetch_source.enabled_changed",
+      target: {"fetch_source", source.id},
+      details: %{"name" => source.name, "enabled" => updated.enabled}
+    )
+
     {:noreply, assign(socket, :sources, Ingestion.list_fetch_sources())}
   end
 
@@ -344,7 +357,10 @@ defmodule MedicaidClaimsCheckerWeb.FetchSourceLive.Index do
       end
 
     case result do
-      {:ok, _} ->
+      {:ok, schedule} ->
+        action = if socket.assigns.editing_schedule, do: "fetch_schedule.updated", else: "fetch_schedule.created"
+        Audit.record(socket.assigns.current_user, action, target: {"fetch_schedule", schedule.id}, details: schedule_details(schedule))
+
         {:noreply,
          socket
          |> assign(:sources, Ingestion.list_fetch_sources())
@@ -364,12 +380,14 @@ defmodule MedicaidClaimsCheckerWeb.FetchSourceLive.Index do
   defp admin_event("delete_schedule", %{"id" => id}, socket) do
     schedule = Ingestion.get_fetch_schedule!(id)
     {:ok, _} = Ingestion.delete_fetch_schedule(schedule)
+    Audit.record(socket.assigns.current_user, "fetch_schedule.deleted", target: {"fetch_schedule", schedule.id}, details: schedule_details(schedule))
     {:noreply, assign(socket, :sources, Ingestion.list_fetch_sources())}
   end
 
   defp admin_event("toggle_schedule_enabled", %{"id" => id}, socket) do
     schedule = Ingestion.get_fetch_schedule!(id)
-    {:ok, _} = Ingestion.toggle_fetch_schedule_enabled(schedule)
+    {:ok, updated} = Ingestion.toggle_fetch_schedule_enabled(schedule)
+    Audit.record(socket.assigns.current_user, "fetch_schedule.enabled_changed", target: {"fetch_schedule", schedule.id}, details: schedule_details(updated))
     {:noreply, assign(socket, :sources, Ingestion.list_fetch_sources())}
   end
 
@@ -656,6 +674,39 @@ defmodule MedicaidClaimsCheckerWeb.FetchSourceLive.Index do
       end
   end
 
+  # Counts only: file names and claim contents can name members.
+  defp record_upload(socket, batch, format, edi_files, duplicates) do
+    Audit.record(socket.assigns.current_user, "claims.uploaded",
+      target: {"batch", batch.batch_id},
+      details: %{"format" => format, "claims" => length(edi_files), "duplicates_refused" => length(duplicates)}
+    )
+  end
+
+  # The address can't hold a password (FetchSource refuses one); the
+  # password itself is never recorded, only that it was changed.
+  defp record_source_saved(socket, source, password_changed?) do
+    action = if socket.assigns.editing_source, do: "fetch_source.updated", else: "fetch_source.created"
+
+    Audit.record(socket.assigns.current_user, action,
+      target: {"fetch_source", source.id},
+      details: %{
+        "name" => source.name,
+        "uri" => source.uri,
+        "source_type" => source.source_type,
+        "password_changed" => password_changed?
+      }
+    )
+  end
+
+  defp schedule_details(schedule) do
+    %{
+      "fetch_source_id" => schedule.fetch_source_id,
+      "cron_expression" => schedule.cron_expression,
+      "interval_seconds" => schedule.interval_seconds,
+      "enabled" => schedule.enabled
+    }
+  end
+
   defp process_json_files(socket, []), do: socket
 
   defp process_json_files(socket, json_files) do
@@ -696,6 +747,8 @@ defmodule MedicaidClaimsCheckerWeb.FetchSourceLive.Index do
           refused_duplicates(socket, "Nothing was evaluated: every claim was already submitted.#{refused_suffix}", duplicates)
 
         {:ok, %{batch: batch, edi_files: edi_files, duplicates: duplicates}} ->
+          record_upload(socket, batch, "json", edi_files, duplicates)
+
           socket
           |> assign(:upload_status, :processing)
           |> assign(
@@ -825,6 +878,7 @@ defmodule MedicaidClaimsCheckerWeb.FetchSourceLive.Index do
           refused_duplicates(socket, if(prior, do: "#{prior} #{base}", else: base), duplicates)
 
         {:ok, %{batch: batch, edi_files: edi_files, duplicates: duplicates}} ->
+          record_upload(socket, batch, "x12", edi_files, duplicates)
           base = "#{length(edi_files)} X12/EDI claim(s) translated — evaluating..."
           message = "#{base}#{failure_suffix}#{duplicates_suffix(duplicates)}"
 

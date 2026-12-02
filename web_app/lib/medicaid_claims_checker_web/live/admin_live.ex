@@ -1,8 +1,8 @@
 defmodule MedicaidClaimsCheckerWeb.AdminLive do
   use MedicaidClaimsCheckerWeb, :live_view
 
-  alias MedicaidClaimsChecker.Accounts
-  alias MedicaidClaimsCheckerWeb.AdminLive.{LeiePanel, NppesPanel}
+  alias MedicaidClaimsChecker.{Accounts, Audit}
+  alias MedicaidClaimsCheckerWeb.AdminLive.{AuditPanel, LeiePanel, NppesPanel}
 
   alias MedicaidClaimsCheckerWeb.UserAuth
 
@@ -20,7 +20,8 @@ defmodule MedicaidClaimsCheckerWeb.AdminLive do
      |> assign(:password_link, nil)
      |> assign(:dev_dashboard?, @dev_dashboard?)
      |> NppesPanel.assign_defaults()
-     |> LeiePanel.assign_defaults()}
+     |> LeiePanel.assign_defaults()
+     |> AuditPanel.assign_defaults()}
   end
 
   def handle_info(message, socket) do
@@ -33,30 +34,47 @@ defmodule MedicaidClaimsCheckerWeb.AdminLive do
 
   @nppes_events NppesPanel.events()
   @leie_events LeiePanel.events()
+  @audit_events AuditPanel.events()
 
-  def handle_event(event, params, socket) when event in @nppes_events do
+  def handle_event(event, params, socket) when event in @audit_events do
+    case assert_admin(socket) do
+      :ok -> AuditPanel.handle_event(event, params, socket)
+      :error -> {:noreply, put_flash(socket, :error, "Invalid request.")}
+    end
+  end
+
+  # Every other event is an admin action; the Audit Log then shows it.
+  def handle_event(event, params, socket) do
+    {:noreply, socket} = admin_action(event, params, socket)
+    {:noreply, AuditPanel.reload(socket)}
+  end
+
+  defp admin_action(event, params, socket) when event in @nppes_events do
     case assert_admin(socket) do
       :ok -> NppesPanel.handle_event(event, params, socket)
       :error -> {:noreply, put_flash(socket, :error, "Invalid request.")}
     end
   end
 
-  def handle_event(event, params, socket) when event in @leie_events do
+  defp admin_action(event, params, socket) when event in @leie_events do
     case assert_admin(socket) do
       :ok -> LeiePanel.handle_event(event, params, socket)
       :error -> {:noreply, put_flash(socket, :error, "Invalid request.")}
     end
   end
 
-  def handle_event("toggle_registration", _params, socket) do
+  defp admin_action("toggle_registration", _params, socket) do
     with :ok <- assert_admin(socket) do
       new_state = !socket.assigns.registration_open
       {:ok, _} = Accounts.set_registration_open(new_state)
+      Audit.record(socket.assigns.current_user, "admin.registration_changed", details: %{"open" => new_state})
       {:noreply, assign(socket, :registration_open, new_state)}
+    else
+      _ -> {:noreply, put_flash(socket, :error, "Invalid request.")}
     end
   end
 
-  def handle_event("toggle_active", %{"id" => id}, socket) do
+  defp admin_action("toggle_active", %{"id" => id}, socket) do
     with :ok <- assert_admin(socket),
          {user_id, ""} <- Integer.parse(id) do
       current_user = socket.assigns.current_user
@@ -68,6 +86,12 @@ defmodule MedicaidClaimsCheckerWeb.AdminLive do
         new_state = !user.active
         tokens = Accounts.session_tokens(user)
         {:ok, _} = Accounts.set_user_active(user, new_state)
+
+        Audit.record(current_user, "admin.user_active_changed",
+          target: {"user", user.id},
+          details: %{"active" => new_state}
+        )
+
         # A deactivated user's open pages close; their sessions are gone.
         if not new_state, do: UserAuth.disconnect_sessions(tokens)
         {:noreply, assign(socket, :users, Accounts.list_users())}
@@ -77,7 +101,7 @@ defmodule MedicaidClaimsCheckerWeb.AdminLive do
     end
   end
 
-  def handle_event("toggle_admin", %{"id" => id}, socket) do
+  defp admin_action("toggle_admin", %{"id" => id}, socket) do
     with :ok <- assert_admin(socket),
          {user_id, ""} <- Integer.parse(id) do
       current_user = socket.assigns.current_user
@@ -88,6 +112,12 @@ defmodule MedicaidClaimsCheckerWeb.AdminLive do
       else
         new_state = !user.is_admin
         {:ok, _} = Accounts.set_user_admin(user, new_state)
+
+        Audit.record(current_user, "admin.user_admin_changed",
+          target: {"user", user.id},
+          details: %{"admin" => new_state}
+        )
+
         # Their open pages reconnect and mount again with the new rights.
         UserAuth.disconnect_sessions(Accounts.session_tokens(user))
         {:noreply, assign(socket, :users, Accounts.list_users())}
@@ -100,12 +130,13 @@ defmodule MedicaidClaimsCheckerWeb.AdminLive do
   # For accounts made before password registration, which have no password,
   # and for users who have forgotten theirs. The app sends no email, so the
   # link is shown here for the admin to give the user.
-  def handle_event("create_password_link", %{"id" => id}, socket) do
+  defp admin_action("create_password_link", %{"id" => id}, socket) do
     with :ok <- assert_admin(socket),
          {user_id, ""} <- Integer.parse(id) do
       user = Accounts.get_user!(user_id)
 
       {:ok, link} = Accounts.create_password_setup_link(user, &url(~p"/users/set-password/#{&1}"))
+      Audit.record(socket.assigns.current_user, "admin.password_link_created", target: {"user", user.id})
       {:noreply, assign(socket, :password_link, %{email: user.email, url: link})}
     else
       _ -> {:noreply, put_flash(socket, :error, "Invalid request.")}
@@ -293,6 +324,12 @@ defmodule MedicaidClaimsCheckerWeb.AdminLive do
             </table>
           </div>
         </div>
+
+        <AuditPanel.panel
+          audit_events={@audit_events}
+          audit_user_id={@audit_user_id}
+          users={@users}
+        />
       </div>
     </div>
     """

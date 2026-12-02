@@ -443,7 +443,7 @@ Designed and accepted 2026-11-23, for Edition 2. Not built yet. Business analyst
 - Reports leave out member names and IDs.
 - CSV exports neutralize cells that a spreadsheet would run as a formula, because notes are free text.
 
-**Build order:** `audit_events` first, because every piece above writes to it; then the uploader on `batches`, the claim page, `claim_reviews` with the decision form, the queue, and the reports.
+**Build order:** `audit_events` first (built 2026-12-02), because every piece above writes to it; then the uploader on `batches`, the claim page, `claim_reviews` with the decision form, the queue, and the reports.
 
 ## Logging and audit
 
@@ -458,7 +458,7 @@ App-wide work, not specific to ML, recorded here because it should be in place b
 
 **Gaps, most important first:**
 
-1. **No audit trail.** Nothing records who logged in, who viewed which claim, who edited or switched off a rule, or what an admin changed. HIPAA's Security Rule requires audit controls that record access to systems holding patient data.
+1. **No audit trail.** (Partly done 2026-12-02, see item 1 below.) Nothing recorded who logged in, who viewed which claim, who edited or switched off a rule, or what an admin changed. HIPAA's Security Rule requires audit controls that record access to systems holding patient data.
 2. **The engine is silent,** and no request ID links a web app log line to the engine call it made.
 3. **The development log holds sensitive values.** At debug level the web app logs each LiveView session, including the login session token, and duplicate notices name claim IDs and files. Production's info level leaves out the session lines.
 4. **No search.** Logs are plain text. (History: done 2026-11-29, see item 3 below.)
@@ -468,7 +468,7 @@ App-wide work, not specific to ML, recorded here because it should be in place b
 
 | # | Change | Where |
 |---|---|---|
-| 1 | An `audit_events` table: one row per action (user, action, target, time), rows only ever added. It covers logins, claim views, member-detail reveals, report exports, rule edits and switches, admin changes, and later BA decisions and random-audit reviews. It is built before `claim_reviews`. | Web app, new table |
+| 1 | **Built 2026-12-02.** An `audit_events` table: one row per action (user, action, target, details, browser address for HTTP requests, time). The database refuses changes and deletions, and a user with audit rows cannot be deleted. It records logins (and failed logins, without what was typed), logouts, registration, password and account changes, admin changes to users, registration, NPPES, LEIE and fetch sources, rule adds, edits, switches and removals, and uploads (batch and counts, never file names). Admins see the latest 50 in an Audit Log panel on the Admin page. Still to come, as each piece is built: claim views, member-detail reveals, report exports, BA decisions and random-audit reviews. `Audit` in the web app lists every action. | Web app, new table |
 | 2 | One log line per engine request: path, status, duration and claim count, never claim contents. The web app sends its request ID with each call, and the engine logs it. | Engine and web app |
 | 3 | **Done 2026-11-29.** Keep log history: rotate the previous run's logs into `logs/previous/` instead of overwriting them. | `scripts/start.sh` |
 | 4 | **Done 2026-11-29.** Keep the development debug level, and note in the README that `logs/` holds session tokens and claim IDs and must not be shared. | README |

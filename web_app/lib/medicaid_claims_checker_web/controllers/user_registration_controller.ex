@@ -3,6 +3,7 @@ defmodule MedicaidClaimsCheckerWeb.UserRegistrationController do
 
   alias MedicaidClaimsChecker.Accounts
   alias MedicaidClaimsChecker.Accounts.User
+  alias MedicaidClaimsChecker.Audit
   alias MedicaidClaimsCheckerWeb.UserAuth
 
   def new(conn, _params) do
@@ -24,6 +25,8 @@ defmodule MedicaidClaimsCheckerWeb.UserRegistrationController do
     else
       case Accounts.register_user(user_params) do
         {:ok, user} ->
+          Audit.record(user, "user.registered", target: {"user", user.id}, ip: conn.remote_ip)
+
           conn
           |> put_flash(:info, "Welcome, #{User.full_name(user)}! Your account has been created.")
           |> UserAuth.log_in_user(user, user_params)

@@ -210,4 +210,33 @@ defmodule MedicaidClaimsCheckerWeb.RuleLive.SaveRuleTest do
     assert html =~ "Paid WHEN closed"
     assert html =~ "Stop THEN review"
   end
+
+  test "adding, changing, switching off and removing a rule are each audited", %{conn: conn} do
+    import Ecto.Query
+    alias MedicaidClaimsChecker.Audit.Event
+
+    {_view, _html} = submit(conn, "Audited")
+    my_entry = entry("Audited")
+    changed = String.replace(@text, "> 2000", "> 3000")
+
+    {:ok, view, _html} = live(conn, ~p"/rules")
+    render_click(view, "select_catalog_rule", %{"id" => to_string(my_entry.id)})
+
+    view
+    |> form("#catalog-rule-form", %{"catalog" => %{"name" => "Audited", "text" => changed}})
+    |> render_submit()
+
+    render_click(view, "toggle_catalog_rule_active", %{"id" => to_string(my_entry.id)})
+    render_click(view, "delete_catalog_rule", %{"id" => to_string(my_entry.id)})
+
+    events = Repo.all(from(e in Event, where: e.target_type == "catalogue_entry", order_by: e.id))
+    assert Enum.map(events, & &1.action) == ~w(rule.created rule.updated rule.status_changed rule.deleted)
+    assert Enum.all?(events, &(&1.target_id == "#{my_entry.id}" and &1.user_id != nil))
+
+    [created, updated, switched, _deleted] = events
+    assert created.details["rule_text"] =~ "> 2000"
+    assert updated.details["previous_rule_text"] =~ "> 2000"
+    assert updated.details["rule_text"] =~ "> 3000"
+    assert switched.details == %{"name" => "Audited", "from" => "Active", "to" => "Inactive"}
+  end
 end

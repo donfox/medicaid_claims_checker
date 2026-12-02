@@ -10,7 +10,7 @@ defmodule MedicaidClaimsCheckerWeb.AdminLive.NppesPanel do
   """
   use MedicaidClaimsCheckerWeb, :html
 
-  alias MedicaidClaimsChecker.Nppes
+  alias MedicaidClaimsChecker.{Audit, Nppes}
 
   @tick_ms 10_000
 
@@ -115,6 +115,7 @@ defmodule MedicaidClaimsCheckerWeb.AdminLive.NppesPanel do
 
   def handle_event("nppes_refresh_now", _params, socket) do
     Nppes.refresh_now()
+    Audit.record(socket.assigns.current_user, "nppes.refresh_started")
 
     {:noreply,
      socket
@@ -124,6 +125,7 @@ defmodule MedicaidClaimsCheckerWeb.AdminLive.NppesPanel do
 
   def handle_event("nppes_cancel_refresh", _params, socket) do
     Nppes.cancel_refresh()
+    Audit.record(socket.assigns.current_user, "nppes.refresh_cancelled")
     message = cancel_message(socket.assigns.nppes_rows_imported)
 
     {:noreply,
@@ -135,6 +137,7 @@ defmodule MedicaidClaimsCheckerWeb.AdminLive.NppesPanel do
   def handle_event("toggle_nppes_auto_refresh", _params, socket) do
     case Nppes.update_refresh_config(%{auto_refresh: !socket.assigns.nppes_config.auto_refresh}) do
       {:ok, updated} ->
+        record_settings(socket, %{auto_refresh: updated.auto_refresh})
         {:noreply, assign(socket, :nppes_config, updated)}
 
       {:error, _} ->
@@ -158,6 +161,8 @@ defmodule MedicaidClaimsCheckerWeb.AdminLive.NppesPanel do
 
     case Nppes.update_refresh_config(attrs) do
       {:ok, updated} ->
+        record_settings(socket, attrs)
+
         {:noreply,
          socket
          |> assign(:nppes_config, updated)
@@ -418,6 +423,11 @@ defmodule MedicaidClaimsCheckerWeb.AdminLive.NppesPanel do
   end
 
   ## Helpers
+
+  defp record_settings(socket, attrs) do
+    details = Map.new(attrs, fn {key, value} -> {to_string(key), value} end)
+    Audit.record(socket.assigns.current_user, "nppes.settings_changed", details: details)
+  end
 
   defp safe_get_config do
     Nppes.get_refresh_config()

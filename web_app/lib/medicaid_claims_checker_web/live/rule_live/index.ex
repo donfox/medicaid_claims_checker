@@ -1,6 +1,6 @@
 defmodule MedicaidClaimsCheckerWeb.RuleLive.Index do
   use MedicaidClaimsCheckerWeb, :live_view
-  alias MedicaidClaimsChecker.Claims
+  alias MedicaidClaimsChecker.{Audit, Claims}
   alias MedicaidClaimsChecker.Claims.EngineClient
   alias MedicaidClaimsChecker.Claims.Evaluator
   alias MedicaidClaimsChecker.Claims.RuleSchemaValidator
@@ -182,7 +182,12 @@ defmodule MedicaidClaimsCheckerWeb.RuleLive.Index do
          %{} = catalogue_entry <- Claims.get_catalogue_entry(entry_id),
          :ok <- validate_before_activation(catalogue_entry),
          # Also sets the rule's business_rules.active to match, in one transaction
-         {:ok, _updated} <- Claims.toggle_catalogue_status(catalogue_entry) do
+         {:ok, updated} <- Claims.toggle_catalogue_status(catalogue_entry) do
+      Audit.record(socket.assigns.current_user, "rule.status_changed",
+        target: {"catalogue_entry", catalogue_entry.id},
+        details: %{"name" => catalogue_entry.name, "from" => catalogue_entry.status, "to" => updated.status}
+      )
+
       {:noreply, socket |> refresh_catalog_rules() |> assign(:catalog_error, nil)}
     else
       _ -> {:noreply, assign(socket, :catalog_error, "Could not update rule status.")}
@@ -204,6 +209,11 @@ defmodule MedicaidClaimsCheckerWeb.RuleLive.Index do
 
         case Claims.delete_catalogue_entry(catalogue_entry) do
           {:ok, _deleted} ->
+            Audit.record(socket.assigns.current_user, "rule.deleted",
+              target: {"catalogue_entry", catalogue_entry.id},
+              details: %{"name" => catalogue_entry.name, "entry_type" => catalogue_entry.entry_type}
+            )
+
             recheck_redundancy_flags()
 
             {:noreply,
@@ -384,6 +394,17 @@ defmodule MedicaidClaimsCheckerWeb.RuleLive.Index do
 
               case Claims.update_rule_with_entry(rule, rule_attrs, catalogue_entry, entry_attrs) do
                 {:ok, _updated} ->
+                  Audit.record(socket.assigns.current_user, "rule.updated",
+                    target: {"catalogue_entry", catalogue_entry.id},
+                    details: %{
+                      "name" => name,
+                      "previous_name" => rule.name,
+                      "rule_text" => rule_attrs.rule_text,
+                      "previous_rule_text" => rule.rule_text,
+                      "status" => entry_attrs.status
+                    }
+                  )
+
                   message =
                     if schema_drift? do
                       "Business rule saved as draft. Fix schema drift before activation: " <>
@@ -443,7 +464,12 @@ defmodule MedicaidClaimsCheckerWeb.RuleLive.Index do
       }
 
       case Claims.create_rule_with_entry(attrs, entry_attrs) do
-        {:ok, _created} ->
+        {:ok, {_rule, entry}} ->
+          Audit.record(socket.assigns.current_user, "rule.created",
+            target: {"catalogue_entry", entry.id},
+            details: %{"name" => name, "rule_text" => attrs.rule_text, "status" => entry_attrs.status}
+          )
+
           message =
             if schema_drift? do
               "Business rule saved as draft. Fix schema drift before activation: " <>

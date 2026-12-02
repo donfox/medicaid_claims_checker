@@ -9,7 +9,7 @@ defmodule MedicaidClaimsCheckerWeb.AdminLive.LeiePanel do
   """
   use MedicaidClaimsCheckerWeb, :html
 
-  alias MedicaidClaimsChecker.Leie
+  alias MedicaidClaimsChecker.{Audit, Leie}
   alias MedicaidClaimsCheckerWeb.AdminLive.NppesPanel
 
   @events ~w(leie_refresh_now toggle_leie_auto_refresh save_leie_config)
@@ -59,12 +59,14 @@ defmodule MedicaidClaimsCheckerWeb.AdminLive.LeiePanel do
 
   def handle_event("leie_refresh_now", _params, socket) do
     Leie.refresh_now()
+    Audit.record(socket.assigns.current_user, "leie.refresh_started")
     {:noreply, socket |> Phoenix.LiveView.clear_flash() |> assign(:leie_refreshing, true)}
   end
 
   def handle_event("toggle_leie_auto_refresh", _params, socket) do
     case Leie.update_refresh_config(%{auto_refresh: !socket.assigns.leie_config.auto_refresh}) do
       {:ok, updated} ->
+        record_settings(socket, %{auto_refresh: updated.auto_refresh})
         {:noreply, assign(socket, :leie_config, updated)}
 
       {:error, _} ->
@@ -86,6 +88,8 @@ defmodule MedicaidClaimsCheckerWeb.AdminLive.LeiePanel do
 
     case Leie.update_refresh_config(attrs) do
       {:ok, updated} ->
+        record_settings(socket, attrs)
+
         {:noreply,
          socket
          |> assign(:leie_config, updated)
@@ -254,6 +258,11 @@ defmodule MedicaidClaimsCheckerWeb.AdminLive.LeiePanel do
   end
 
   ## Helpers
+
+  defp record_settings(socket, attrs) do
+    details = Map.new(attrs, fn {key, value} -> {to_string(key), value} end)
+    Audit.record(socket.assigns.current_user, "leie.settings_changed", details: details)
+  end
 
   defp safe_get_config do
     Leie.get_refresh_config()

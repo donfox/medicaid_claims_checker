@@ -88,5 +88,36 @@ defmodule MedicaidClaimsCheckerWeb.FetchSourceLive.SourcesAdminTest do
       render_click(view, "save_schedule", %{"schedule" => %{"interval" => "900"}})
       assert Repo.aggregate(Ingestion.FetchSchedule, :count) == 1
     end
+
+    test "source and schedule changes are audited; the password never is", %{conn: conn} do
+      import Ecto.Query
+      alias MedicaidClaimsChecker.Audit.Event
+
+      {:ok, view, _html} = live(conn, ~p"/")
+      secret = "s3cret-pass"
+
+      render_click(view, "save_source", %{
+        "source" => Map.merge(@source, %{"username" => "fetcher", "password" => secret})
+      })
+
+      [source] = Repo.all(FetchSource)
+      render_click(view, "toggle_expand_source", %{"id" => "#{source.id}"})
+      render_click(view, "show_add_schedule", %{"source-id" => "#{source.id}"})
+      render_click(view, "save_schedule", %{"schedule" => %{"interval" => "900"}})
+      [schedule] = Repo.all(Ingestion.FetchSchedule)
+      render_click(view, "toggle_schedule_enabled", %{"id" => "#{schedule.id}"})
+      render_click(view, "delete_schedule", %{"id" => "#{schedule.id}"})
+      render_click(view, "toggle_source_enabled", %{"id" => "#{source.id}"})
+      render_click(view, "delete_source", %{"id" => "#{source.id}"})
+
+      events = Repo.all(from(e in Event, order_by: e.id))
+
+      assert Enum.map(events, & &1.action) ==
+               ~w(fetch_source.created fetch_schedule.created fetch_schedule.enabled_changed
+                  fetch_schedule.deleted fetch_source.enabled_changed fetch_source.deleted)
+
+      assert hd(events).details["password_changed"] == true
+      refute inspect(events) =~ secret
+    end
   end
 end

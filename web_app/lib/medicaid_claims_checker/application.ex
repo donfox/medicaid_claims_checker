@@ -25,6 +25,7 @@ defmodule MedicaidClaimsChecker.Application do
       MedicaidClaimsChecker.Scheduler
     ] ++ config_poller() ++ [
       MedicaidClaimsChecker.Nppes.RefreshWorker,
+      MedicaidClaimsChecker.Leie.RefreshWorker,
       # Start to serve requests, typically the last entry
       MedicaidClaimsCheckerWeb.Endpoint
     ]

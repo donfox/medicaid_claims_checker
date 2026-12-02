@@ -129,6 +129,14 @@ Syntax, MLClient, ListenConfig, Middleware → nothing in the engine
 5. Progress and completion status are broadcast through PubSub and persisted to `nppes_refresh_config`.
 6. Refresh can also be started manually or cancelled through the `RefreshWorker` public API.
 
+### 5. LEIE Data Refresh
+
+1. `Leie.RefreshWorker` works like the NPPES worker, starting 20 seconds after boot and reading `leie_refresh_config` (default interval 30 days; OIG replaces the list monthly at the same URL).
+2. `Leie.Importer.download_and_import/2` downloads OIG's full `UPDATED.csv` (about 84,000 rows, 11 MB) and imports it in one transaction, so the table never holds half a file. There is no cancel or progress count; the import takes seconds.
+3. Rows are keyed by a hash of all their fields (the file has no ID). Rows OIG no longer lists get `removed_on` and are kept, because a reinstated provider was still excluded on earlier service dates.
+4. A file with fewer than 10,000 usable rows is refused, so a truncated or wrong download cannot mark the whole list removed.
+5. `mix leie.import [path]` runs the same import by hand.
+
 ## Current Constraints
 
 These are active design and implementation constraints, not future goals:
@@ -151,9 +159,11 @@ plan, and the [ML path's open issues](ML_PLAN.md#issues-to-resolve-before-buildi
 - **Providers are not screened against the exclusion list.** The OIG's List
   of Excluded Individuals/Entities (LEIE) names providers barred from
   Medicaid. An excluded provider usually keeps an active NPI, so the NPPES
-  checks pass their claims. The `ExcludedProvider` rule is in the catalogue
-  but stays "Not connected" until the list is loaded; see
-  [Decisions on the database](ML_PLAN.md#decisions-on-the-database), item 1.
+  checks pass their claims: of the 8,844 NPIs on the November 2026 list,
+  7,891 are still active in NPPES. The list is now loaded into
+  `leie_exclusions` (see "LEIE Data Refresh" above), but no check reads it
+  yet: the `ExcludedProvider` rule stays "Not connected" until it does. Only
+  11% of entries carry an NPI, so the check will also need name matching.
 - **Claim data is not encrypted at rest.** `edi_files` holds claims with
   patient details in plain form; only fetch-source credentials are encrypted
   (with `CLOAK_KEY`). Production needs database or disk encryption.

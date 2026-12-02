@@ -128,6 +128,45 @@ erDiagram
         utc_datetime updated_at
     }
 
+    leie_exclusions {
+        bigint id PK
+        string row_key "NOT NULL, unique"
+        string last_name "nullable"
+        string first_name "nullable"
+        string middle_name "nullable"
+        string business_name "nullable"
+        string general "nullable"
+        string specialty "nullable"
+        string upin "nullable"
+        string npi "nullable, indexed"
+        date dob "nullable"
+        string address "nullable"
+        string city "nullable"
+        string state "nullable"
+        string zip "nullable"
+        string exclusion_type "NOT NULL"
+        date exclusion_date "NOT NULL"
+        date reinstatement_date "nullable"
+        date waiver_date "nullable"
+        string waiver_state "nullable"
+        date removed_on "nullable"
+        utc_datetime inserted_at
+        utc_datetime updated_at
+    }
+
+    leie_refresh_config {
+        bigint id PK
+        boolean auto_refresh "NOT NULL, default true"
+        integer interval_seconds "NOT NULL, default 2592000"
+        string download_url "NOT NULL"
+        utc_datetime last_refresh_at "nullable"
+        integer last_row_count "NOT NULL, default 0"
+        string last_status "NOT NULL, default never"
+        text last_error "nullable"
+        utc_datetime inserted_at
+        utc_datetime updated_at
+    }
+
     nppes_refresh_config {
         bigint id PK
         boolean auto_refresh "NOT NULL, default true"
@@ -248,6 +287,14 @@ are listed with status `Not connected` and never run. ML Models have none.
   from; dropped NPIs are kept so late claims can still be checked.
 - **`nppes_refresh_config`**: one row: the NPPES download address, refresh
   interval (default 7 days) and the last refresh's time, status and row count.
+- **`leie_exclusions`**: the OIG List of Excluded Individuals/Entities,
+  providers barred from Medicaid. The file has no ID, so `row_key` is a hash
+  of all of a row's fields; one business can appear once per address. `npi`
+  is empty for most rows (OIG records it only for some). `removed_on` is the
+  date of the first import a row was missing from; such rows are kept, since
+  a reinstated provider was still excluded on earlier service dates.
+- **`leie_refresh_config`**: one row: the LEIE download address, refresh
+  interval (default 30 days) and the last refresh's time, status and row count.
 
 ### Accounts and settings
 

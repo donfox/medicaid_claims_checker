@@ -223,7 +223,7 @@ The raw HHS Medicaid Provider Spending data (several GB, exact size confirmed be
 
 | Table | Phase | Written by | Read by | Holds |
 |---|---|---|---|---|
-| `leie_exclusions` | 1 | A monthly importer, like the NPPES refresh (~80,000 rows, ~15 MB; OIG updates it monthly) | ExcludedProvider rule; Python training | One row per excluded provider: NPI, name, exclusion type, exclusion date, reinstatement date |
+| `leie_exclusions` | 1 (built) | The web app's monthly importer, like the NPPES refresh (~84,000 rows, 11 MB; OIG updates it monthly) | ExcludedProvider rule; Python training | One row per OIG entry: name or business, NPI where recorded, date of birth, address, exclusion type and date, reinstatement and waiver dates, and `removed_on` once OIG stops listing it |
 | `ml_model_versions` | 2 | Python training | Scoring service; web app | One row per trained version: model name (the catalogue name), version, data years, test results, model card link, status `candidate`, `active` or `retired` |
 | `ml_provider_scores` | 3 | Python training | Scoring service | One row per provider per model version (~1 million per version): NPI, score, top reasons, peer group, or *not assessed* with the reason |
 | `claim_ml_results` | 3–4 | Web app, from the engine's reply | Claim page; Python (labels) | One row per claim per model: model and version, score, band, reasons, or *not assessed* |
@@ -254,8 +254,8 @@ Python reads `nppes_providers` straight from Postgres for peer groups, so nothin
 
 ### Phase 1: data in place
 
-- A download script for the HHS Medicaid spending file and the LEIE, saving into `ml_service/data/`, outside git.
-- The `leie_exclusions` table and its monthly importer (see [Decisions on the database](#decisions-on-the-database)).
+- A download script for the HHS Medicaid spending file, saving into `ml_service/data/`, outside git. Python reads the LEIE from `leie_exclusions`, not from its own copy.
+- The `leie_exclusions` table and its monthly importer (see [Decisions on the database](#decisions-on-the-database)). **Done 2026-12-02:** the web app loads OIG's full list monthly (Admin page, LEIE panel; `mix leie.import` by hand). The November 2026 list has 84,198 rows. Only 9,022 (11%) carry an NPI. All 8,844 distinct NPIs are in `nppes_providers`, and 7,891 of them are still active there, so the NPPES check passes their claims.
 - A script that joins them to `nppes_providers` by NPI and reports coverage: how many billing providers in the spending data match NPPES, and how many LEIE entries have a usable NPI.
 
 **Done when:** you have reviewed the coverage report.
@@ -295,7 +295,7 @@ Python reads `nppes_providers` straight from Postgres for peer groups, so nothin
   - #5: stricter contract checks.
   - #11: reason codes that name the actual threshold.
 - **Calibration:** the engine's bands (0.35 / 0.80 / 0.93) assume probabilities. An anomaly score isn't a probability, so either the service maps it to those bands deliberately, or the bands become per-model settings. This is decided in this phase.
-- **Database:** the `ml_provider_scores` and `claim_ml_results` tables, and Python's own database login.
+- **Database:** the `ml_provider_scores` and `claim_ml_results` tables. Python uses the web app's database login for now (see [decision 3](#decisions-on-the-database)).
 - **Docs:** update ARCHITECTURE (three services) per item #10.
 
 **Done when:** an uploaded batch shows ML results end to end, and all test suites pass.
@@ -355,7 +355,7 @@ ml_service/
 ├── pyproject.toml      dependencies, pinned (uv.lock beside it)
 ├── README.md           how to train, run the service and test
 ├── src/claims_ml/
-│   ├── data/           download the HHS and LEIE files; read NPPES from Postgres
+│   ├── data/           download the HHS files; read NPPES and the LEIE from Postgres
 │   ├── features/       per-provider and per-claim features (shared)
 │   ├── models/         one module per catalogue ML Model
 │   ├── training/       train, evaluate, write model cards and ml_provider_scores
@@ -400,11 +400,11 @@ With these rules the LLM step can later move to its own service if needed, for e
 
 ## Decisions on the database
 
-Decided 2026-12-01: each recommendation was accepted.
+Decided 2026-12-01: each recommendation was accepted. Decision 3 was relaxed for development on 2026-12-02.
 
-1. **Who loads the exclusion list?** The web app: an Elixir importer built like the NPPES refresh, with a monthly schedule and a status panel in Settings. The ExcludedProvider rule needs the table whether or not ML runs; Python only reads it.
+1. **Who loads the exclusion list?** The web app: an Elixir importer built like the NPPES refresh, with a monthly schedule and a status panel on the Admin page (built 2026-12-02). The ExcludedProvider rule needs the table whether or not ML runs; Python only reads it.
 2. **Where do ML results go?** The separate `claim_ml_results` table, not the engine's `evaluation_report` on `edi_files`, so each model's version stays queryable for training labels and audits.
-3. **What can Python access?** Its own Postgres login that can read `nppes_providers`, `leie_exclusions` and the outcome columns of `claim_reviews`, and write only the `ml_*` tables. It cannot read a review's note or snapshot, because a BA's free-text note may mention a member. No access to `edi_files` until models 6–8; those rows hold patient data, so that access is a separate decision made then.
+3. **What can Python access?** Changed 2026-12-02: **for now Python shares the web app's database login**, to keep development simple. That login can read every table, including claims with patient details, so Python's code reads only the tables listed here. Before real data or production, it gets the planned login of its own, which enforces the limits. That login can read `nppes_providers`, `leie_exclusions` and the outcome columns of `claim_reviews`, and write only the `ml_*` tables. It cannot read a review's note or snapshot, because a BA's free-text note may mention a member. No access to `edi_files` until models 6–8; those rows hold patient data, so that access is a separate decision made then.
 4. **When is `claim_reviews` built?** It is the missing piece of Edition 2's "the system recommends, a BA decides": the app has nowhere to record a decision today. The design is in [BA claim review](#ba-claim-review). It is built before or alongside the ML work, not left to Phase 4, after `audit_events` (see its build order).
 
 ## BA claim review

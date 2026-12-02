@@ -2,7 +2,7 @@ defmodule MedicaidClaimsCheckerWeb.AdminLive do
   use MedicaidClaimsCheckerWeb, :live_view
 
   alias MedicaidClaimsChecker.Accounts
-  alias MedicaidClaimsCheckerWeb.AdminLive.NppesPanel
+  alias MedicaidClaimsCheckerWeb.AdminLive.{LeiePanel, NppesPanel}
 
   alias MedicaidClaimsCheckerWeb.UserAuth
 
@@ -19,20 +19,31 @@ defmodule MedicaidClaimsCheckerWeb.AdminLive do
      |> assign(:users, Accounts.list_users())
      |> assign(:password_link, nil)
      |> assign(:dev_dashboard?, @dev_dashboard?)
-     |> NppesPanel.assign_defaults()}
+     |> NppesPanel.assign_defaults()
+     |> LeiePanel.assign_defaults()}
   end
 
   def handle_info(message, socket) do
-    if NppesPanel.message?(message),
-      do: NppesPanel.handle_info(message, socket),
-      else: {:noreply, socket}
+    cond do
+      NppesPanel.message?(message) -> NppesPanel.handle_info(message, socket)
+      LeiePanel.message?(message) -> LeiePanel.handle_info(message, socket)
+      true -> {:noreply, socket}
+    end
   end
 
   @nppes_events NppesPanel.events()
+  @leie_events LeiePanel.events()
 
   def handle_event(event, params, socket) when event in @nppes_events do
     case assert_admin(socket) do
       :ok -> NppesPanel.handle_event(event, params, socket)
+      :error -> {:noreply, put_flash(socket, :error, "Invalid request.")}
+    end
+  end
+
+  def handle_event(event, params, socket) when event in @leie_events do
+    case assert_admin(socket) do
+      :ok -> LeiePanel.handle_event(event, params, socket)
       :error -> {:noreply, put_flash(socket, :error, "Invalid request.")}
     end
   end
@@ -181,6 +192,14 @@ defmodule MedicaidClaimsCheckerWeb.AdminLive do
           nppes_form_error={@nppes_form_error}
           nppes_rows_imported={@nppes_rows_imported}
           nppes_elapsed_display={@nppes_elapsed_display}
+        />
+
+        <LeiePanel.panel
+          leie_config={@leie_config}
+          leie_refreshing={@leie_refreshing}
+          leie_listed_count={@leie_listed_count}
+          leie_with_npi_count={@leie_with_npi_count}
+          leie_form_error={@leie_form_error}
         />
 
         <%!-- Users: who may join (registration), then every account --%>

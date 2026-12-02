@@ -43,6 +43,7 @@ config :medicaid_claims_checker, skip_async_evaluation: true
 # mid-suite, and the NPPES timer could start a real download.
 config :medicaid_claims_checker, :config_poller, enabled: false
 config :medicaid_claims_checker, MedicaidClaimsChecker.Nppes.RefreshWorker, scheduled: false
+config :medicaid_claims_checker, MedicaidClaimsChecker.Leie.RefreshWorker, scheduled: false
 
 config :medicaid_claims_checker, Oban, testing: :inline
 

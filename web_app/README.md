@@ -21,7 +21,7 @@ All test data (claim files, rule files, expected results) is outside this folder
 
 | Folder | Holds | Examples |
 |---|---|---|
-| `lib/medicaid_claims_checker/` | **What the app does.** Reading claims, checking providers, calling the rules engine, the database. No web pages. | `x12/` reads X12 files, `claims/` evaluates and stores claims, `nppes/` checks NPIs, `ingestion/` fetches files on a schedule |
+| `lib/medicaid_claims_checker/` | **What the app does.** Reading claims, checking providers, calling the rules engine, the database. No web pages. | `x12/` reads X12 files, `claims/` evaluates and stores claims, `nppes/` checks NPIs, `leie/` loads the OIG exclusion list, `ingestion/` fetches files on a schedule |
 | `lib/medicaid_claims_checker_web/` | **The web pages and URLs** people use to reach it | `live/fetch_source_live/` is the upload page (`/`), `live/rule_live/` the Rules page (`/rules`), `router.ex` maps each URL to its page |
 
 The web folder calls the other folder, never the reverse (the one exception is `application.ex`, which starts the web server). That's why the same processing serves an upload, a scheduled fetch and `test_data/tools/verify.exs`, which has no web page at all. [How a Batch of Claims Is Processed](#how-a-batch-of-claims-is-processed) below charts that path, with the file for each step.
@@ -132,6 +132,7 @@ rule results as well.
 - Manual file upload with in-process X12/EDI-to-JSON translation (supports `.json`, `.x12`, `.edi`, `.zip`)
   - Every file holds one or more claims. A `.json` file holds one claim (an object with `claim_id`, or the X12 converter's output with a `claim` object) or a list of them (`[...]` or `{"claims": [...]}`); claims from a multi-claim file are listed as `<file>_<claim_id>.json`, as split X12 claims are. Files with no claim, and list entries that are not claims, are refused and named in the upload message
 - NPPES provider database with configurable auto-refresh (weekly by default)
+- OIG exclusion list (LEIE) with monthly auto-refresh, on the Admin page; not yet used by a check
 - NPPES check: a claim whose provider NPI isn't in the registry, or wasn't active on the date of service, gets a rejection in its report alongside the rule results
 - Business rule catalogue with type-based management (Default Rules, BA Rules, ML Models)
 - In-browser DSL editor with real-time syntax validation and redundancy detection

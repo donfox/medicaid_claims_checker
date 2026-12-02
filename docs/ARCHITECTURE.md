@@ -143,10 +143,17 @@ These are active design and implementation constraints, not future goals:
 
 ## Known Gaps Before Production
 
-Open items found in the April 2026 code reviews and not covered elsewhere.
+Open items not covered elsewhere, most of them found in the April 2026 code
+reviews.
 Items already planned are in [ML_PLAN.md](ML_PLAN.md): its logging and audit
 plan, and the [ML path's open issues](ML_PLAN.md#issues-to-resolve-before-building-the-python-service).
 
+- **Providers are not screened against the exclusion list.** The OIG's List
+  of Excluded Individuals/Entities (LEIE) names providers barred from
+  Medicaid. An excluded provider usually keeps an active NPI, so the NPPES
+  checks pass their claims. The `ExcludedProvider` rule is in the catalogue
+  but stays "Not connected" until the list is loaded; see
+  [Decisions on the database](ML_PLAN.md#decisions-on-the-database), item 1.
 - **Claim data is not encrypted at rest.** `edi_files` holds claims with
   patient details in plain form; only fetch-source credentials are encrypted
   (with `CLOAK_KEY`). Production needs database or disk encryption.

@@ -953,4 +953,59 @@ defmodule MedicaidClaimsChecker.Claims.EvaluatorTest do
       refute Enum.any?(file.evaluation_report["results"], &(&1["resultRuleName"] == "ExcludedProvider"))
     end
   end
+
+  describe "evaluate_batch/1 with NPPESProviderLookup switched on or off" do
+    setup %{bypass: bypass} do
+      Repo.insert!(%MedicaidClaimsChecker.Claims.NppesProvider{
+        npi: "1234567890",
+        entity_type: 1,
+        provider_name: "Deactivated Doctor",
+        enumeration_date: ~D[2010-01-01],
+        deactivation_date: ~D[2025-01-01]
+      })
+
+      create_rule!(
+        "test_rule",
+        ~s|RULE test "Test" WHEN financial.claim_amount > 0 THEN REQUIRE_REVIEW "Review";|
+      )
+
+      Bypass.expect_once(bypass, "POST", "/api/batch-evaluate", fn conn ->
+        conn
+        |> Plug.Conn.put_resp_content_type("application/json")
+        |> Plug.Conn.resp(200, engine_response([{"LowRisk", 0, []}]))
+      end)
+
+      :ok
+    end
+
+    defp evaluate_deactivated_claim do
+      claim = make_claim("deactivated.json", 150) |> put_in(["claim", "provider", "npi"], "1234567890")
+      batch = ingest_batch!([claim])
+      Evaluator.evaluate_batch(batch)
+      file = hd(Claims.list_files_for_batch(batch.id))
+      {file, Enum.any?(file.evaluation_report["results"], &(&1["resultRuleName"] == "NPPESProviderLookup"))}
+    end
+
+    defp set_nppes_status(status) do
+      Repo.insert!(%MedicaidClaimsChecker.Claims.RuleCatalogue{
+        name: "NPPESProviderLookup",
+        entry_type: "Default Rule",
+        status: status
+      })
+    end
+
+    test "while Active, a deactivated NPI is rejected" do
+      set_nppes_status("Active")
+      assert {%{evaluation_report: %{"overallRisk" => "CriticalRisk"}}, true} = evaluate_deactivated_claim()
+    end
+
+    test "while Inactive, NPIs are not checked against NPPES" do
+      set_nppes_status("Inactive")
+      assert {%{evaluation_report: %{"overallRisk" => "LowRisk"}}, false} = evaluate_deactivated_claim()
+    end
+
+    test "with no catalogue entry (seeds not run), the check still runs" do
+      assert {_file, true} = evaluate_deactivated_claim()
+    end
+  end
 end

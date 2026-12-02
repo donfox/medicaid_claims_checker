@@ -113,8 +113,8 @@ Syntax, MLClient, ListenConfig, Middleware → nothing in the engine
 ### 3. Batch Evaluation with NPPES Pre-validation
 
 1. `Evaluator` collects the text of every active rule (Default and BA Rules) and the translated `edi_files` for the batch.
-2. Before rule evaluation, `Claims.validate_claim_providers/1` checks each claim's provider NPI against `nppes_providers`.
-3. An NPI that fails the check (not in the registry, deactivated, not yet issued, or dropped from the registry on the service date) generates an `NPPESProviderLookup` rejection finding. While the `ExcludedProvider` rule is Active, `Claims.check_excluded_providers/1` also checks the same NPIs against `leie_exclusions`; an NPI excluded on a service date generates an `ExcludedProvider` rejection finding. The claim is still sent to the engine.
+2. Before rule evaluation, `Claims.validate_claim_providers/1` checks each claim's provider NPI against `nppes_providers`. Each provider check done here runs unless its Default Rule (`NPPESProviderLookup`, `ExcludedProvider`) is switched off on the Business Rules page.
+3. An NPI that fails the check (not in the registry, deactivated, not yet issued, or dropped from the registry on the service date) generates an `NPPESProviderLookup` rejection finding. `Claims.check_excluded_providers/1` also checks the same NPIs against `leie_exclusions`; an NPI excluded on a service date generates an `ExcludedProvider` rejection finding. The claim is still sent to the engine.
 4. Claims are chunked into groups of `200` and sent to the rules engine's `/api/batch-evaluate` endpoint sequentially with `Enum.reduce_while`.
 5. These provider findings are merged into each result from the rules engine, and any of them forces `overallRisk` to `CriticalRisk`.
 6. Results are written back to `edi_files` with status `evaluated`. A claim the engine returned an error for instead of a report (such as a 30-second timeout) gets status `not_assessed` and the error message: its rules were not checked, so it is never shown or counted as clean. The batch status is updated to `completed` or `failed`.

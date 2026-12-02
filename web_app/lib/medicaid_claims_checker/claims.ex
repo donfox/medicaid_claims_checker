@@ -814,9 +814,14 @@ defmodule MedicaidClaimsChecker.Claims do
     end
   end
 
-  @doc "True when the named catalogue entry exists and is Active."
-  def catalogue_entry_active?(name) do
-    Repo.exists?(from(r in RuleCatalogue, where: r.name == ^name and r.status == "Active"))
+  @doc """
+  Whether a check done in Elixir (`NPPESProviderLookup`, `ExcludedProvider`)
+  should run: true unless its catalogue entry exists and is not Active, so
+  switching it off on the Business Rules page stops it. A database without
+  the entry (seeds not run) still runs the check.
+  """
+  def provider_check_on?(name) do
+    not Repo.exists?(from(r in RuleCatalogue, where: r.name == ^name and r.status != "Active"))
   end
 
   defp claim_npis(claim_json) do

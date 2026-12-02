@@ -237,17 +237,17 @@ defmodule MedicaidClaimsChecker.Claims.Evaluator do
 
   # The provider checks done here rather than in the engine, because they read
   # tables: for each claim, a list of {rule name, reason} for each check it
-  # fails. ExcludedProvider runs only while its catalogue entry is Active.
+  # fails. A check switched off on the Business Rules page is skipped.
+  @provider_checks [
+    {"NPPESProviderLookup", &Claims.validate_claim_providers/1},
+    {"ExcludedProvider", &Claims.check_excluded_providers/1}
+  ]
+
   defp provider_findings(edi_files) do
-    check_exclusions? = Claims.catalogue_entry_active?("ExcludedProvider")
+    checks = Enum.filter(@provider_checks, fn {rule, _check} -> Claims.provider_check_on?(rule) end)
 
     Enum.map(edi_files, fn %{json_output: claim} ->
-      nppes = {"NPPESProviderLookup", Claims.validate_claim_providers(claim)}
-
-      excluded =
-        if check_exclusions?, do: [{"ExcludedProvider", Claims.check_excluded_providers(claim)}], else: []
-
-      for {rule, {:reject, reason}} <- [nppes | excluded], do: {rule, reason}
+      for {rule, check} <- checks, {:reject, reason} <- [check.(claim)], do: {rule, reason}
     end)
   end
 

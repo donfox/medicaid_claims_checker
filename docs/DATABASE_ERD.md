@@ -149,6 +149,7 @@ erDiagram
         date reinstatement_date "nullable"
         date waiver_date "nullable"
         string waiver_state "nullable"
+        string matched_npi "nullable, indexed"
         date removed_on "nullable"
         utc_datetime inserted_at
         utc_datetime updated_at
@@ -234,9 +235,10 @@ All foreign keys delete in cascade: removing the parent row removes its children
 
 `rule_catalogue` and `business_rules` are linked by matching `name`, with **no
 foreign key**. A catalogue entry written in the DSL has a `business_rules` row
-of the same name holding its text: every BA Rule, and 12 of the 23 Default
-Rules. The other eleven Default Rules have none: `NPPESProviderLookup` and
-`ExcludedProvider` are done in Elixir before the engine is called;
+of the same name holding its text: every BA Rule, and 12 of the 24 Default
+Rules. The other twelve Default Rules have none: `NPPESProviderLookup`,
+`ExcludedProvider` and `PossibleExcludedProvider` are done in Elixir before
+the engine is called;
 `DuplicateClaims` (ingestion refuses duplicate submissions separately) and
 eight rules that need data not loaded yet
 are listed with status `Not connected` and never run. ML Models have none.
@@ -293,7 +295,10 @@ are listed with status `Not connected` and never run. ML Models have none.
   of all of a row's fields; one business can appear once per address. `npi`
   is empty for most rows (OIG records it only for some). `removed_on` is the
   date of the first import a row was missing from; such rows are kept, since
-  a reinstated provider was still excluded on earlier service dates.
+  a reinstated provider was still excluded on earlier service dates. For a
+  row with no NPI, `matched_npi` is the NPI of the only NPPES individual with
+  the same name and state, recomputed on every import: a possible match only,
+  used by the `PossibleExcludedProvider` rule to ask for review.
 - **`leie_refresh_config`**: one row: the LEIE download address, refresh
   interval (default 30 days) and the last refresh's time, status and row count.
 

@@ -815,6 +815,47 @@ defmodule MedicaidClaimsChecker.Claims do
   end
 
   @doc """
+  Checks the claim's provider NPIs against the exclusion-list entries matched
+  to them by name and state only (`Leie.check_name_match/2`). Returns `:ok`,
+  or `{:review, reason}` for the first possible match in force on a service
+  date. An NPI with a confirmed exclusion is left to
+  `check_excluded_providers/1`, so a claim never gets both for one NPI.
+
+  A possible match asks a BA to check; it never rejects the claim.
+  """
+  def check_possible_excluded_providers(claim_json) do
+    dates = extract_service_dates(claim_json)
+
+    claim_json
+    |> claim_npis()
+    |> Enum.find_value(:ok, fn npi ->
+      with :ok <- Leie.check_npi(npi, dates),
+           {:excluded, exclusion, date} <- Leie.check_name_match(npi, dates) do
+        {:review, possible_match_reason(npi, exclusion, date)}
+      else
+        _ -> nil
+      end
+    end)
+  end
+
+  defp possible_match_reason(npi, e, date) do
+    details =
+      [
+        e.dob && "born #{e.dob}",
+        [e.address, e.city, e.state] |> Enum.reject(&is_nil/1) |> Enum.join(", "),
+        e.specialty
+      ]
+      |> Enum.reject(&(&1 in [nil, ""]))
+      |> Enum.join("; ")
+
+    "Possible match, not confirmed: provider NPI #{npi} is the only NPPES individual named " <>
+      "#{e.last_name}, #{e.first_name} in #{e.state}, and the OIG exclusion list (LEIE) has an entry " <>
+      "with that name and state but no NPI, excluded from #{e.exclusion_date} " <>
+      "(exclusion type #{e.exclusion_type}), service rendered on #{date}. " <>
+      "Check the LEIE entry (#{details}) before acting: it may be someone else with the same name."
+  end
+
+  @doc """
   Whether a check done in Elixir (`NPPESProviderLookup`, `ExcludedProvider`)
   should run: true unless its catalogue entry exists and is not Active, so
   switching it off on the Business Rules page stops it. A database without

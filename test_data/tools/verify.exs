@@ -291,12 +291,21 @@ outcome_by_claim =
         _ -> "ok"
       end
 
+    possible_excluded =
+      with true <- Claims.provider_check_on?("PossibleExcludedProvider"),
+           {:review, reason} <- Claims.check_possible_excluded_providers(claim) do
+        reason
+      else
+        _ -> "ok"
+      end
+
     {claim["claim_id"],
      %{
        matched: names.(& &1["resultMatched"]),
        not_checked: names.(& &1["resultUndecided"]),
        nppes: nppes,
        excluded: excluded,
+       possible_excluded: possible_excluded,
        active: active,
        strict: strict
      }}
@@ -337,15 +346,17 @@ check_claim = fn exp ->
         if nppes_ok, do: problems,
         else: problems ++ ["#{id}: NPPES #{inspect(got.nppes)}, expected #{inspect(exp["nppes"])}"]
 
-      # No "excluded" in the manifest means no ExcludedProvider rejection.
-      want_excluded = exp["excluded"] || "ok"
-
-      excluded_ok =
-        if want_excluded == "ok", do: got.excluded == "ok",
-        else: got.excluded != "ok" and String.contains?(got.excluded, want_excluded)
-
-      if excluded_ok, do: problems,
-      else: problems ++ ["#{id}: ExcludedProvider #{inspect(got.excluded)}, expected #{inspect(want_excluded)}"]
+      # No "excluded" or "possible_excluded" in the manifest means no
+      # ExcludedProvider or PossibleExcludedProvider finding.
+      Enum.reduce(
+        [{"ExcludedProvider", "excluded", got.excluded}, {"PossibleExcludedProvider", "possible_excluded", got.possible_excluded}],
+        problems,
+        fn {rule, key, got_text}, problems ->
+          want = exp[key] || "ok"
+          ok = if want == "ok", do: got_text == "ok", else: got_text != "ok" and String.contains?(got_text, want)
+          if ok, do: problems, else: problems ++ ["#{id}: #{rule} #{inspect(got_text)}, expected #{inspect(want)}"]
+        end
+      )
   end
 end
 

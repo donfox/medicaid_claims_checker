@@ -36,6 +36,10 @@ defmodule MedicaidClaimsChecker.Leie.Exclusion do
     field(:reinstatement_date, :date)
     field(:waiver_date, :date)
     field(:waiver_state, :string)
+    # For a row with no NPI: the NPI of the only NPPES individual with the
+    # same name and state (Importer.match_names/0). A possible match, never
+    # confirmed: the PossibleExcludedProvider rule only flags it for review.
+    field(:matched_npi, :string)
     # Date of the first import this row was missing from; nil while listed.
     field(:removed_on, :date)
 

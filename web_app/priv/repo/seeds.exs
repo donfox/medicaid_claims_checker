@@ -380,6 +380,22 @@ new_default_rules = [
     inserted_at: now,
     updated_at: now
   },
+  # Done in Elixir too (Claims.check_possible_excluded_providers): LEIE entries
+  # without an NPI, matched by name and state to one NPPES individual
+  # (Leie.Importer.match_names). It only asks for review.
+  %{
+    name: "PossibleExcludedProvider",
+    description:
+      "Flags for review claims whose provider NPI is the only NPPES individual with the name and state of an LEIE entry that has no NPI; a possible match, not confirmed",
+    entry_type: "Default Rule",
+    status: "Active",
+    editable: false,
+    removable: false,
+    redundant: false,
+    db_access: true,
+    inserted_at: now,
+    updated_at: now
+  },
   %{
     name: "DoctorShopping",
     description:
@@ -455,9 +471,10 @@ Repo.insert_all(
 )
 
 # --- Default Rules: DSL text (business_rules) ---
-# The logic for 12 of the 23 Default Rules; NPPESProviderLookup and
+# The logic for 12 of the 24 Default Rules; NPPESProviderLookup and
 # DuplicateClaims are covered in the note on default_catalogue_entries,
-# ExcludedProvider is done in Elixir, and the eight Not connected rules in
+# ExcludedProvider and PossibleExcludedProvider are done in Elixir, and the
+# eight Not connected rules in
 # new_default_rules have no DSL text yet. The engine gets this text together with
 # the BA Rules' text (Evaluator.gather_rules_text/0).
 

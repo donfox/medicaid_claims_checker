@@ -52,9 +52,20 @@ defmodule MedicaidClaimsChecker.Leie do
   month after the reinstatement itself, so a claim in that gap is flagged
   and the finding says the provider may since have been reinstated.
   """
-  def check_npi(npi, service_dates) do
+  def check_npi(npi, service_dates), do: check(:npi, npi, service_dates)
+
+  @doc """
+  Like `check_npi/2`, for the exclusions matched to `npi` by name only
+  (`matched_npi`, see `Leie.Importer.match_names/0`): possible matches, never
+  confirmed.
+  """
+  def check_name_match(npi, service_dates), do: check(:matched_npi, npi, service_dates)
+
+  defp check(column, npi, service_dates) do
     dates = service_dates |> List.wrap() |> Enum.sort(Date)
-    exclusions = Repo.all(from(e in Exclusion, where: e.npi == ^npi, order_by: e.exclusion_date))
+
+    exclusions =
+      Repo.all(from(e in Exclusion, where: field(e, ^column) == ^npi, order_by: e.exclusion_date))
 
     Enum.find_value(dates, :ok, fn date ->
       case Enum.find(exclusions, &in_force?(&1, date)) do

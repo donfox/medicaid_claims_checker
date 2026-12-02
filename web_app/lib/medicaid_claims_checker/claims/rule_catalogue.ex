@@ -16,9 +16,10 @@ defmodule MedicaidClaimsChecker.Claims.RuleCatalogue do
   | "BA Rule"      | `business_rules` table                | true     | true      |
   | "ML Model"     | external ML service (none exists yet) | false    | false     |
 
-  Some Default Rules have no DSL text: `NPPESProviderLookup` and
-  `ExcludedProvider` are done in Elixir (`Claims.validate_claim_providers/1`
-  and `Claims.check_excluded_providers/1`), and `DuplicateClaims` plus
+  Some Default Rules have no DSL text: `NPPESProviderLookup`,
+  `ExcludedProvider` and `PossibleExcludedProvider` are done in Elixir
+  (`Claims.validate_claim_providers/1`, `Claims.check_excluded_providers/1`
+  and `Claims.check_possible_excluded_providers/1`), and `DuplicateClaims` plus
   eight rules that need data not loaded yet (CMS tables, member claim
   history, a state setting) are seeded as "Not connected": listed, never run.
 

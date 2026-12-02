@@ -49,7 +49,7 @@ These came up as ML ideas but follow fixed published tables or simple thresholds
 | Unbundling | CMS NCCI code-pair edits | `UnbundledProcedurePair` |
 | Place of service | CMS place-of-service validity per code | `PlaceOfServiceMismatch` |
 | Near-duplicate claims | Same provider, member, date and code, with a different amount | `DuplicateClaims` (widened) |
-| Excluded provider | Billing or servicing NPI on the LEIE table. **Connected 2026-12-02**, by NPI only | `ExcludedProvider` |
+| Excluded provider | Billing or servicing NPI on the LEIE table. **Connected 2026-12-02**, by NPI; entries without an NPI matched by name and state for review only | `ExcludedProvider`, `PossibleExcludedProvider` |
 | Doctor shopping | At least N prescribers in 90 days (needs patient data) | `DoctorShopping` |
 | Card sharing | One member ID served in distant places on the same day (needs patient data) | `CardSharing` |
 | Age and sex vs. procedure | CMS age and sex edits, e.g. a pregnancy code for a male patient | `AgeSexProcedureMismatch` |
@@ -223,7 +223,7 @@ The raw HHS Medicaid Provider Spending data (several GB, exact size confirmed be
 
 | Table | Phase | Written by | Read by | Holds |
 |---|---|---|---|---|
-| `leie_exclusions` | 1 (built) | The web app's monthly importer, like the NPPES refresh (~84,000 rows, 11 MB; OIG updates it monthly) | ExcludedProvider rule; Python training | One row per OIG entry: name or business, NPI where recorded, date of birth, address, exclusion type and date, reinstatement and waiver dates, and `removed_on` once OIG stops listing it |
+| `leie_exclusions` | 1 (built) | The web app's monthly importer, like the NPPES refresh (~84,000 rows, 11 MB; OIG updates it monthly) | ExcludedProvider rule; Python training | One row per OIG entry: name or business, NPI where recorded, date of birth, address, exclusion type and date, reinstatement and waiver dates, `removed_on` once OIG stops listing it, and `matched_npi` (a name-and-state match to NPPES, for entries without an NPI) |
 | `ml_model_versions` | 2 | Python training | Scoring service; web app | One row per trained version: model name (the catalogue name), version, data years, test results, model card link, status `candidate`, `active` or `retired` |
 | `ml_provider_scores` | 3 | Python training | Scoring service | One row per provider per model version (~1 million per version): NPI, score, top reasons, peer group, or *not assessed* with the reason |
 | `claim_ml_results` | 3–4 | Web app, from the engine's reply | Claim page; Python (labels) | One row per claim per model: model and version, score, band, reasons, or *not assessed* |

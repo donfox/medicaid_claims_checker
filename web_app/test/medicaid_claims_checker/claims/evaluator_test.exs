@@ -1008,4 +1008,73 @@ defmodule MedicaidClaimsChecker.Claims.EvaluatorTest do
       assert {_file, true} = evaluate_deactivated_claim()
     end
   end
+
+  describe "evaluate_batch/1 with the PossibleExcludedProvider rule" do
+    setup %{bypass: bypass} do
+      insert_active_nppes_provider("1234567893")
+      now = DateTime.utc_now() |> DateTime.truncate(:second)
+
+      Repo.insert!(%MedicaidClaimsChecker.Leie.Exclusion{
+        row_key: "name-match-test",
+        last_name: "DOE",
+        first_name: "JANE",
+        state: "IL",
+        matched_npi: "1234567893",
+        exclusion_type: "1128b4",
+        exclusion_date: ~D[2025-06-01],
+        inserted_at: now,
+        updated_at: now
+      })
+
+      create_rule!(
+        "test_rule",
+        ~s|RULE test "Test" WHEN financial.claim_amount > 0 THEN REQUIRE_REVIEW "Review";|
+      )
+
+      %{bypass: bypass}
+    end
+
+    defp evaluate_possible_match(bypass, engine_risk) do
+      Bypass.expect_once(bypass, "POST", "/api/batch-evaluate", fn conn ->
+        conn
+        |> Plug.Conn.put_resp_content_type("application/json")
+        |> Plug.Conn.resp(200, engine_response([{engine_risk, 0, []}]))
+      end)
+
+      claim = make_claim("possible.json", 150) |> put_in(["claim", "provider", "npi"], "1234567893")
+      batch = ingest_batch!([claim])
+      Evaluator.evaluate_batch(batch)
+      file = hd(Claims.list_files_for_batch(batch.id))
+      finding = Enum.find(file.evaluation_report["results"], &(&1["resultRuleName"] == "PossibleExcludedProvider"))
+      {file, finding}
+    end
+
+    test "asks for review: High risk, flagged, not rejected", %{bypass: bypass} do
+      {file, finding} = evaluate_possible_match(bypass, "LowRisk")
+
+      assert finding["resultAction"]["tag"] == "RequireReview'"
+      assert finding["resultDetails"] =~ "Possible match, not confirmed"
+      assert file.evaluation_report["overallRisk"] == "HighRisk"
+      assert Claims.flagged_for_review?(file.evaluation_report)
+      assert file.evaluation_report["summary"] =~ "Overall risk: HighRisk"
+    end
+
+    test "never lowers a claim the engine rated Critical", %{bypass: bypass} do
+      {file, finding} = evaluate_possible_match(bypass, "CriticalRisk")
+      assert finding
+      assert file.evaluation_report["overallRisk"] == "CriticalRisk"
+    end
+
+    test "switched off, no possible match is reported", %{bypass: bypass} do
+      Repo.insert!(%MedicaidClaimsChecker.Claims.RuleCatalogue{
+        name: "PossibleExcludedProvider",
+        entry_type: "Default Rule",
+        status: "Inactive"
+      })
+
+      {file, finding} = evaluate_possible_match(bypass, "LowRisk")
+      assert finding == nil
+      assert file.evaluation_report["overallRisk"] == "LowRisk"
+    end
+  end
 end

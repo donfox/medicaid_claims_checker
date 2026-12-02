@@ -117,7 +117,7 @@ defmodule MedicaidClaimsChecker.Leie.Importer do
   defp save(rows, now) do
     today = DateTime.to_date(now)
 
-    {:ok, removed} =
+    {:ok, {removed, matched}} =
       Repo.transaction(
         fn ->
           rows
@@ -135,13 +135,59 @@ defmodule MedicaidClaimsChecker.Leie.Importer do
             from(e in Exclusion, where: e.updated_at < ^now and is_nil(e.removed_on))
             |> Repo.update_all(set: [removed_on: today])
 
-          removed
+          {removed, match_names()}
         end,
         timeout: :infinity
       )
 
-    Logger.info("LEIE: Import complete — #{length(rows)} exclusions, #{removed} newly removed")
+    Logger.info(
+      "LEIE: Import complete — #{length(rows)} exclusions, #{removed} newly removed, " <>
+        "#{matched} without an NPI matched by name to an NPPES provider"
+    )
+
     {:ok, length(rows)}
+  end
+
+  @doc """
+  Sets `matched_npi` on each exclusion that has no NPI of its own: the NPI of
+  the only NPPES individual with the same first and last name in the same
+  state. Entries with no such individual, or with several, get none.
+
+  A match is a guess, never confirmed: NPPES has no date of birth to tell
+  namesakes apart, and most excluded people never had an NPI at all. (Tested
+  on LEIE entries that do have an NPI, a unique match found the right one
+  97% of the time; for entries without one it will be lower.) Matches are
+  worked out afresh on every import, so they follow NPPES refreshes monthly.
+  Returns the number of exclusions matched.
+  """
+  def match_names do
+    Repo.update_all(from(e in Exclusion, where: not is_nil(e.matched_npi)),
+      set: [matched_npi: nil]
+    )
+
+    %{num_rows: matched} =
+      Repo.query!(
+        """
+        UPDATE leie_exclusions AS e SET matched_npi = m.npi
+        FROM (
+          SELECT x.id, min(p.npi) AS npi
+          FROM leie_exclusions x
+          JOIN nppes_providers p
+            ON p.entity_type = 1
+           AND p.state = x.state
+           AND upper(p.provider_name) = upper(x.last_name) || ', ' || upper(x.first_name)
+          WHERE x.npi IS NULL AND x.last_name IS NOT NULL AND x.first_name IS NOT NULL
+            AND x.state IS NOT NULL
+          GROUP BY x.id
+          HAVING count(*) = 1
+        ) AS m
+        WHERE e.id = m.id
+        """,
+        [],
+        timeout: :infinity
+      )
+
+    matched
   end
 
   ## Parsing

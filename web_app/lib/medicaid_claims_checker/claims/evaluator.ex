@@ -236,18 +236,22 @@ defmodule MedicaidClaimsChecker.Claims.Evaluator do
   end
 
   # The provider checks done here rather than in the engine, because they read
-  # tables: for each claim, a list of {rule name, reason} for each check it
-  # fails. A check switched off on the Business Rules page is skipped.
+  # tables: for each claim, a {rule name, :reject | :review, reason} for each
+  # check it fails. A check switched off on the Business Rules page is skipped.
   @provider_checks [
     {"NPPESProviderLookup", &Claims.validate_claim_providers/1},
-    {"ExcludedProvider", &Claims.check_excluded_providers/1}
+    {"ExcludedProvider", &Claims.check_excluded_providers/1},
+    {"PossibleExcludedProvider", &Claims.check_possible_excluded_providers/1}
   ]
 
   defp provider_findings(edi_files) do
     checks = Enum.filter(@provider_checks, fn {rule, _check} -> Claims.provider_check_on?(rule) end)
 
     Enum.map(edi_files, fn %{json_output: claim} ->
-      for {rule, check} <- checks, {:reject, reason} <- [check.(claim)], do: {rule, reason}
+      for {rule, check} <- checks,
+          {kind, reason} <- [check.(claim)],
+          kind in [:reject, :review],
+          do: {rule, kind, reason}
     end)
   end
 
@@ -375,10 +379,19 @@ defmodule MedicaidClaimsChecker.Claims.Evaluator do
   defp merge_provider_findings(report, []), do: report
 
   defp merge_provider_findings(report, findings) do
-    Enum.reduce(findings, report, fn {rule, reason}, acc -> merge_finding(acc, rule, reason) end)
+    Enum.reduce(findings, report, fn {rule, kind, reason}, acc ->
+      merge_finding(acc, rule, kind, reason)
+    end)
   end
 
-  defp merge_finding(report, rule, reason) when is_map(report) do
+  # A rejection makes the claim CriticalRisk; a review request (a possible
+  # match) makes it at least HighRisk, as REQUIRE_REVIEW does in the engine.
+  # Both are flagged for a BA. Neither lowers a higher risk.
+  @finding_action %{reject: "RejectClaim'", review: "RequireReview'"}
+  @finding_risk %{reject: "CriticalRisk", review: "HighRisk"}
+  @risk_order ~w(LowRisk MediumRisk HighRisk CriticalRisk)
+
+  defp merge_finding(report, rule, kind, reason) when is_map(report) do
     existing_results = report["results"] || []
 
     already_present? =
@@ -393,7 +406,7 @@ defmodule MedicaidClaimsChecker.Claims.Evaluator do
             %{
               "resultRuleName" => rule,
               "resultMatched" => true,
-              "resultAction" => %{"tag" => "RejectClaim'", "contents" => reason},
+              "resultAction" => %{"tag" => @finding_action[kind], "contents" => reason},
               "resultDetails" => reason
             }
           ]
@@ -401,16 +414,22 @@ defmodule MedicaidClaimsChecker.Claims.Evaluator do
 
     matched_rules = Enum.count(results, &(&1["resultMatched"] == true))
     total_rules = max(report["totalRules"] || 0, length(results))
+    risk = higher_risk(report["overallRisk"], @finding_risk[kind])
 
     report
     |> Map.put("results", results)
     |> Map.put("matchedRules", matched_rules)
     |> Map.put("totalRules", total_rules)
-    |> Map.put("overallRisk", "CriticalRisk")
+    |> Map.put("overallRisk", risk)
     |> Map.put(
       "summary",
-      report_summary(total_rules, matched_rules, report["undecidedRules"] || 0, "CriticalRisk")
+      report_summary(total_rules, matched_rules, report["undecidedRules"] || 0, risk)
     )
+  end
+
+  defp higher_risk(current, new) do
+    rank = &(Enum.find_index(@risk_order, fn r -> r == &1 end) || -1)
+    if rank.(current) > rank.(new), do: current, else: new
   end
 
   # The engine writes the summary before the provider findings are added, so it is

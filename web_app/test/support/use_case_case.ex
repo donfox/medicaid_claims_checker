@@ -322,14 +322,20 @@ defmodule MedicaidClaimsCheckerWeb.UseCaseCase do
                "#{id}: NPPES #{inspect(got.nppes)}, expected #{inspect(reason)}"
     end
 
-    # No "excluded" in the manifest means no ExcludedProvider rejection.
-    case exp["excluded"] || "ok" do
-      "ok" ->
-        assert got.excluded == "ok", "#{id}: ExcludedProvider #{inspect(got.excluded)}, expected ok"
+    # No "excluded" or "possible_excluded" in the manifest means no
+    # ExcludedProvider or PossibleExcludedProvider finding.
+    for {rule, key, got_text} <- [
+          {"ExcludedProvider", "excluded", got.excluded},
+          {"PossibleExcludedProvider", "possible_excluded", got.possible_excluded}
+        ] do
+      case exp[key] || "ok" do
+        "ok" ->
+          assert got_text == "ok", "#{id}: #{rule} #{inspect(got_text)}, expected ok"
 
-      reason ->
-        assert got.excluded != "ok" and String.contains?(got.excluded, reason),
-               "#{id}: ExcludedProvider #{inspect(got.excluded)}, expected #{inspect(reason)}"
+        reason ->
+          assert got_text != "ok" and String.contains?(got_text, reason),
+                 "#{id}: #{rule} #{inspect(got_text)}, expected #{inspect(reason)}"
+      end
     end
   end
 
@@ -355,7 +361,8 @@ defmodule MedicaidClaimsCheckerWeb.UseCaseCase do
   evaluation. `files` are test_data paths or `{name, content}` pairs.
 
   Returns the view, the upload message, the batches the upload created and
-  `claims`: claim_id => %{status, matched, not_checked, nppes, excluded, file}, with
+  `claims`: claim_id => %{status, matched, not_checked, nppes, excluded,
+  possible_excluded, file}, with
   rule names as the database names them.
   """
   def upload(conn, files) do
@@ -420,7 +427,10 @@ defmodule MedicaidClaimsCheckerWeb.UseCaseCase do
     |> Map.new(fn f ->
       results = (f.evaluation_report || %{})["results"] || []
       {nppes, results} = Enum.split_with(results, &(&1["resultRuleName"] == "NPPESProviderLookup"))
-      {excluded, rules} = Enum.split_with(results, &(&1["resultRuleName"] == "ExcludedProvider"))
+      {excluded, results} = Enum.split_with(results, &(&1["resultRuleName"] == "ExcludedProvider"))
+
+      {possible, rules} =
+        Enum.split_with(results, &(&1["resultRuleName"] == "PossibleExcludedProvider"))
       name = &Map.get(names, &1["resultRuleName"], &1["resultRuleName"])
 
       {f.json_output["claim_id"],
@@ -430,7 +440,8 @@ defmodule MedicaidClaimsCheckerWeb.UseCaseCase do
          matched: rules |> Enum.filter(& &1["resultMatched"]) |> MapSet.new(name),
          not_checked: rules |> Enum.filter(& &1["resultUndecided"]) |> MapSet.new(name),
          nppes: provider_finding(nppes),
-         excluded: provider_finding(excluded)
+         excluded: provider_finding(excluded),
+         possible_excluded: provider_finding(possible)
        }}
     end)
   end

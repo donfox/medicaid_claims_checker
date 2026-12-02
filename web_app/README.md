@@ -134,6 +134,7 @@ rule results as well.
 - NPPES provider database with configurable auto-refresh (weekly by default)
 - OIG exclusion list (LEIE) with monthly auto-refresh, on the Admin page
 - Exclusion check (`ExcludedProvider`): a claim whose provider NPI was on the LEIE on the date of service gets a rejection in its report, like the NPPES check; it matches by NPI only
+- Possible exclusion (`PossibleExcludedProvider`): a provider who is the only NPPES individual with the name and state of an LEIE entry that has no NPI gets a review request (High risk), never a rejection; the finding lists the entry's date of birth and address for a BA to check
 - NPPES check: a claim whose provider NPI isn't in the registry, or wasn't active on the date of service, gets a rejection in its report alongside the rule results
 - Business rule catalogue with type-based management (Default Rules, BA Rules, ML Models)
 - In-browser DSL editor with real-time syntax validation and redundancy detection
@@ -188,7 +189,7 @@ cd web_app
 mix setup        # deps.get, ecto.create, ecto.migrate, seeds, assets
 ```
 
-Seed data loads 41 catalogue entries (23 Default Rules, 8 BA Rules, 10 ML Models; 9 of the Default Rules and all ML Models are "Not connected") and the DSL text for 20 of them in `business_rules`, all active. The header of `priv/repo/seeds.exs` explains what re-running the seeds overwrites.
+Seed data loads 42 catalogue entries (24 Default Rules, 8 BA Rules, 10 ML Models; 9 of the Default Rules and all ML Models are "Not connected") and the DSL text for 20 of them in `business_rules`, all active. The header of `priv/repo/seeds.exs` explains what re-running the seeds overwrites.
 
 ## Running
 

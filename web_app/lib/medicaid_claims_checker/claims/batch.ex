@@ -17,6 +17,9 @@ defmodule MedicaidClaimsChecker.Claims.Batch do
     # each %{"filename" => ..., "reason" => ...}.
     field :rejected_files, {:array, :map}, default: []
 
+    # The user who uploaded it; empty for a scheduled fetch.
+    belongs_to :uploaded_by, MedicaidClaimsChecker.Accounts.User
+
     has_many :edi_files, MedicaidClaimsChecker.Claims.EdiFile, foreign_key: :batch_id
 
     timestamps(type: :utc_datetime)
@@ -24,9 +27,10 @@ defmodule MedicaidClaimsChecker.Claims.Batch do
 
   def changeset(batch, attrs) do
     batch
-    |> cast(attrs, [:batch_id, :batch_name, :source, :file_count, :status, :started_at, :completed_at, :duplicates, :rejected_files])
+    |> cast(attrs, [:batch_id, :batch_name, :source, :file_count, :status, :started_at, :completed_at, :duplicates, :rejected_files, :uploaded_by_id])
     |> validate_required([:batch_id, :file_count, :status])
     |> validate_inclusion(:status, ["pending", "processing", "completed", "failed"])
     |> unique_constraint(:batch_id)
+    |> foreign_key_constraint(:uploaded_by_id)
   end
 end

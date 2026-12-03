@@ -739,7 +739,8 @@ defmodule MedicaidClaimsCheckerWeb.FetchSourceLive.Index do
         "batch_name" => "Manual Upload - #{timestamp}",
         "source" => "manual_upload",
         "claims" => claims,
-        "allow_resubmission" => socket.assigns.allow_resubmission
+        "allow_resubmission" => socket.assigns.allow_resubmission,
+        "uploaded_by_id" => socket.assigns.current_user && socket.assigns.current_user.id
       }
 
       case Claims.ingest_batch(params) do
@@ -869,7 +870,8 @@ defmodule MedicaidClaimsCheckerWeb.FetchSourceLive.Index do
         "batch_name" => "Manual Upload - #{timestamp}",
         "source" => "manual_upload",
         "claims" => claims,
-        "allow_resubmission" => socket.assigns.allow_resubmission
+        "allow_resubmission" => socket.assigns.allow_resubmission,
+        "uploaded_by_id" => socket.assigns.current_user && socket.assigns.current_user.id
       }
 
       case Claims.ingest_batch(params) do
@@ -1057,6 +1059,7 @@ defmodule MedicaidClaimsCheckerWeb.FetchSourceLive.Index do
       batch_id: batch.batch_id,
       batch_name: batch.batch_name,
       source: batch.source,
+      uploaded_by: uploader_email(batch),
       status: batch.status,
       file_count: batch.file_count,
       duplicates: batch.duplicates || [],
@@ -1065,6 +1068,9 @@ defmodule MedicaidClaimsCheckerWeb.FetchSourceLive.Index do
       completed_at: batch.completed_at
     }
   end
+
+  defp uploader_email(%{uploaded_by: %{email: email}}), do: email
+  defp uploader_email(_), do: nil
 
   @batch_files_limit 500
 

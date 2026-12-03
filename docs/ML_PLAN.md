@@ -411,7 +411,7 @@ Decided 2026-12-01: each recommendation was accepted. Decision 3 was relaxed for
 
 Designed and accepted 2026-11-23, for Edition 2. Not built yet. Business analysts (BAs) are the reviewers.
 
-**Today** a BA cannot see the claim itself (Jobs History shows findings only, and the stored `edi_files.json_output` is never displayed), cannot record a decision, and cannot produce a report showing who reviewed what. Batches do not record who uploaded them.
+**Today** a BA cannot see the claim itself (Jobs History shows findings only, and the stored `edi_files.json_output` is never displayed), cannot record a decision, and cannot produce a report showing who reviewed what. Since 2026-12-02 each batch records who uploaded it (empty for a scheduled fetch), shown as "by <email>" in Jobs History.
 
 **Pages and reports:**
 
@@ -443,7 +443,7 @@ Designed and accepted 2026-11-23, for Edition 2. Not built yet. Business analyst
 - Reports leave out member names and IDs.
 - CSV exports neutralize cells that a spreadsheet would run as a formula, because notes are free text.
 
-**Build order:** `audit_events` first (built 2026-12-02), because every piece above writes to it; then the uploader on `batches`, the claim page, `claim_reviews` with the decision form, the queue, and the reports.
+**Build order:** `audit_events` first (built 2026-12-02), because every piece above writes to it; then the uploader on `batches` (built 2026-12-02), the claim page, `claim_reviews` with the decision form, the queue, and the reports.
 
 ## Logging and audit
 

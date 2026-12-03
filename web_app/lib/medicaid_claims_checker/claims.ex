@@ -36,8 +36,9 @@ defmodule MedicaidClaimsChecker.Claims do
   def get_batch(id), do: Repo.get(Batch, id)
   def get_batch!(id), do: Repo.get!(Batch, id)
 
+  @doc "The batch with this batch_id, with its uploader loaded, or nil."
   def get_batch_by_batch_id(batch_id) do
-    Repo.get_by(Batch, batch_id: batch_id)
+    Batch |> Repo.get_by(batch_id: batch_id) |> Repo.preload(:uploaded_by)
   end
 
   def update_batch(%Batch{} = batch, attrs) do
@@ -68,6 +69,7 @@ defmodule MedicaidClaimsChecker.Claims do
       |> order_by(desc: :inserted_at, desc: :id)
       |> limit(^per_page)
       |> offset(^((page - 1) * per_page))
+      |> preload(:uploaded_by)
       |> Repo.all()
 
     {batches, Repo.aggregate(query, :count)}
@@ -103,6 +105,8 @@ defmodule MedicaidClaimsChecker.Claims do
     - optionally "rejected_files" => list of %{"filename" => string, "reason" => string}:
       files (or claims split from them) that could not be read, stored on the
       batch so Jobs History shows them
+    - optionally "uploaded_by_id" => the id of the user who uploaded it
+      (left out for a scheduled fetch)
 
   A claim is refused as a duplicate when its source file was submitted
   before, when the same claim (ignoring the X12 envelope) is in an earlier
@@ -149,7 +153,8 @@ defmodule MedicaidClaimsChecker.Claims do
           source: source,
           file_count: length(claims),
           status: "pending",
-          started_at: DateTime.utc_now()
+          started_at: DateTime.utc_now(),
+          uploaded_by_id: params["uploaded_by_id"]
         }
 
         batch =

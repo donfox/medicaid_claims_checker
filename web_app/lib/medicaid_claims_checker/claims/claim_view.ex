@@ -205,7 +205,20 @@ defmodule MedicaidClaimsChecker.Claims.ClaimView do
 
   defp parse_date(_), do: nil
 
-  defp money(n) when is_number(n), do: "$" <> :erlang.float_to_binary(n / 1, decimals: 2)
+  # "$64,000.00"; a negative amount (an adjustment) as "-$12.50".
+  defp money(n) when is_number(n) do
+    [whole, cents] = n |> abs() |> Kernel./(1) |> :erlang.float_to_binary(decimals: 2) |> String.split(".")
+
+    grouped =
+      whole
+      |> String.reverse()
+      |> String.graphemes()
+      |> Enum.chunk_every(3)
+      |> Enum.map_join(",", &Enum.join/1)
+      |> String.reverse()
+
+    if(n < 0, do: "-$", else: "$") <> grouped <> "." <> cents
+  end
 
   defp money(s) when is_binary(s) do
     case Float.parse(s) do

@@ -125,6 +125,17 @@ defmodule MedicaidClaimsChecker.Claims.ClaimViewTest do
     end
   end
 
+  test "charges are shown with thousands separators" do
+    charges = fn amount -> ClaimView.summary(%{"claim_totals" => %{"total_charges" => amount}}).total_charges end
+
+    assert charges.(64_000.0) == "$64,000.00"
+    assert charges.("1234567.5") == "$1,234,567.50"
+    assert charges.(999) == "$999.00"
+    assert charges.(0) == "$0.00"
+    assert charges.(-12.5) == "-$12.50"
+    assert charges.("not a number") == "not a number"
+  end
+
   test "original/1 is the stored claim as JSON" do
     assert ClaimView.original(@claim) =~ ~s("member_id": "MCD000000001")
   end

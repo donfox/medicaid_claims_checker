@@ -876,10 +876,19 @@
                             <td colspan="7" class="px-0 py-0">
                               <div class="bg-white border-t border-b border-gray-200 px-8 py-4">
                                 <div class="bg-white rounded-lg border border-gray-200 shadow-sm p-5 space-y-4">
-                                  <h4 class="text-sm font-bold text-gray-900">
-                                    Risk Scoring Details
-                                    <span class="ml-2 font-mono text-xs text-gray-800"><%= file.filename %></span>
-                                  </h4>
+                                  <div class="flex items-center justify-between gap-4">
+                                    <h4 class="text-sm font-bold text-gray-900">
+                                      Risk Scoring Details
+                                      <span class="ml-2 font-mono text-xs text-gray-800"><%= file.filename %></span>
+                                    </h4>
+                                    <.link
+                                      id={"open-claim-#{file.id}"}
+                                      navigate={~p"/claims/#{file.id}"}
+                                      class="px-3 py-1.5 text-sm font-medium rounded-md bg-blue-700 hover:bg-blue-800 text-white"
+                                    >
+                                      Open claim page
+                                    </.link>
+                                  </div>
 
                                   <!-- Score bar -->
                                   <div>

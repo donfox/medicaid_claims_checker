@@ -24,6 +24,7 @@ defmodule MedicaidClaimsCheckerWeb.Router do
       on_mount: [{MedicaidClaimsCheckerWeb.UserAuth, :require_authenticated}] do
       live("/", FetchSourceLive.Index, :index)
       live("/rules", RuleLive.Index, :index)
+      live("/claims/:id", ClaimLive.Show, :show)
     end
   end
 

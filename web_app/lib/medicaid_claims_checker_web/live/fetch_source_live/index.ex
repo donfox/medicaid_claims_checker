@@ -3,7 +3,7 @@ defmodule MedicaidClaimsCheckerWeb.FetchSourceLive.Index do
 
   alias MedicaidClaimsChecker.{Accounts, Audit}
   alias MedicaidClaimsChecker.Claims
-  alias MedicaidClaimsChecker.Claims.{Evaluator, Fingerprint, JsonClaim}
+  alias MedicaidClaimsChecker.Claims.{Evaluator, Findings, Fingerprint, JsonClaim}
   alias MedicaidClaimsChecker.Ingestion
   alias MedicaidClaimsChecker.Ingestion.ZipLimit
   alias MedicaidClaimsChecker.Nppes
@@ -1095,31 +1095,13 @@ defmodule MedicaidClaimsCheckerWeb.FetchSourceLive.Index do
   end
 
   defp file_entry(f) do
-    report = f.evaluation_report || %{}
-
-    matched_results =
-      (report["results"] || [])
-      |> Enum.filter(& &1["resultMatched"])
-      |> Enum.map(fn r ->
-        %{
-          rule: r["resultRuleName"],
-          detail: r["resultDetails"],
-          action: action_label(r["resultAction"])
-        }
-      end)
-
-    %{
+    Map.merge(Findings.from_report(f.evaluation_report, f.status), %{
       id: f.id,
       filename: normalize_filename(f.filename),
       status: f.status,
       not_assessed: f.status == "not_assessed",
-      error: f.error_message,
-      risk: report["overallRisk"] || if(f.status == "not_assessed", do: "Not assessed", else: "N/A"),
-      matched_rules: report["matchedRules"] || 0,
-      weighted_score: report["weightedScore"] || 0,
-      matched_results: matched_results,
-      not_checked: not_checked_rules(report)
-    }
+      error: f.error_message
+    })
   end
 
   defp merge_batch_update(socket, batch_id) do
@@ -1195,31 +1177,4 @@ defmodule MedicaidClaimsCheckerWeb.FetchSourceLive.Index do
 
   defp upload_error_to_string(:too_many_files), do: "Too many files selected (max 100)."
   defp upload_error_to_string(err), do: "Upload error: #{inspect(err)}"
-
-  defp action_label(%{"tag" => "RejectClaim'"}), do: "REJECT"
-  defp action_label(%{"tag" => "FlagFraud'"}), do: "FRAUD"
-  defp action_label(%{"tag" => "RequireReview'"}), do: "REVIEW"
-  defp action_label(%{"tag" => "CompositeAction'", "contents" => [first | _]}),
-    do: action_label(first)
-  defp action_label(_), do: "UNKNOWN"
-
-  # Rules the engine could not decide because data they need is missing or
-  # unusable. Reports stored before the engine reported this have none.
-  # `missing` is what the engine named, e.g. "financial.claim_amount missing";
-  # nil for reports stored before the engine named fields.
-  defp not_checked_rules(report) do
-    (report["results"] || [])
-    |> Enum.filter(& &1["resultUndecided"])
-    |> Enum.map(&%{rule: &1["resultRuleName"], missing: missing_fields(&1["resultDetails"])})
-  end
-
-  # The engine writes "Rule did not match: missing or unusable data (<reasons>)".
-  defp missing_fields(details) when is_binary(details) do
-    case Regex.run(~r/missing or unusable data \((.+)\)\z/s, details) do
-      [_, reasons] -> reasons
-      _ -> nil
-    end
-  end
-
-  defp missing_fields(_), do: nil
 end

@@ -446,6 +446,25 @@ defmodule MedicaidClaimsChecker.Claims do
   @flag_for_review_risks ["HighRisk", "CriticalRisk"]
 
   @doc """
+  One claim (an `edi_files` row) by its ID, with its batch and the batch's
+  uploader loaded, for the claim page. nil when there is none or the ID is
+  not a number.
+  """
+  def get_claim(id) when is_integer(id) do
+    EdiFile |> Repo.get(id) |> Repo.preload(batch: :uploaded_by)
+  end
+
+  def get_claim(id) when is_binary(id) do
+    case Integer.parse(id) do
+      # Larger than a Postgres bigint would raise in the query.
+      {n, ""} when n > 0 and n <= 9_223_372_036_854_775_807 -> get_claim(n)
+      _ -> nil
+    end
+  end
+
+  def get_claim(_), do: nil
+
+  @doc """
   One batch's claims for the Jobs History display: `{files, total}`, where
   `files` holds at most `limit` claims (flagged ones first) and `total` is
   how many match. Only the columns the display shows are read; the stored

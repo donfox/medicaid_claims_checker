@@ -411,15 +411,15 @@ Decided 2026-12-01: each recommendation was accepted. Decision 3 was relaxed for
 
 Designed and accepted 2026-11-23, for Edition 2. Not built yet. Business analysts (BAs) are the reviewers.
 
-**Today** a BA cannot see the claim itself (Jobs History shows findings only, and the stored `edi_files.json_output` is never displayed), cannot record a decision, and cannot produce a report showing who reviewed what. Since 2026-12-02 each batch records who uploaded it (empty for a scheduled fetch), shown as "by <email>" in Jobs History.
+**Today** a BA can open a claim on its claim page (built 2026-12-02) but cannot record a decision, and cannot produce a report showing who reviewed what. Since 2026-12-02 each batch records who uploaded it (empty for a scheduled fetch), shown as "by <email>" in Jobs History.
 
 **Pages and reports:**
 
 | Piece | What it does |
 |---|---|
-| Claim page, `/claims/:id` | Summary, diagnosis codes, service lines, findings, review history and "show original". Each view is written to the audit log. |
+| Claim page, `/claims/:id` | **Built 2026-12-02**, except review history (comes with `claim_reviews`). Summary, diagnosis codes, service lines, findings and "show original". The member shows only as sex and age (90+ above 89) until revealed. The claim loads only over the live connection, so each view writes one audit row. Claims evaluated before October 2026 kept only their findings, and the page says so. |
 | Review queue, `/review` | Claims that are flagged, not assessed or in the random audit sample, and have no final decision. It works across batches, is unaffected by clearing Jobs History, and lets a BA assign a claim to themselves. |
-| Link from Jobs History | Each claim row in Jobs History on Claims Intake links to its claim page, so a flagged claim can be opened straight from its upload. The review itself happens on the claim page; Claims Intake stays the upload log. (Added 2026-11-29.) |
+| Link from Jobs History | Each claim row in Jobs History on Claims Intake links to its claim page, so a flagged claim can be opened straight from its upload. The review itself happens on the claim page; Claims Intake stays the upload log. (Added 2026-11-29; built 2026-12-02 as an "Open claim page" button in the expanded claim.) |
 | Decision form | Outcome, agree or disagree for each triggered rule, and a note. Saved with the BA and time. A changed decision is a new row, so the history stays intact. |
 | Claim report | One claim, printable or saved as PDF. |
 | Decisions report | Decisions across claims, as CSV. Each export is written to the audit log. |
@@ -443,7 +443,7 @@ Designed and accepted 2026-11-23, for Edition 2. Not built yet. Business analyst
 - Reports leave out member names and IDs.
 - CSV exports neutralize cells that a spreadsheet would run as a formula, because notes are free text.
 
-**Build order:** `audit_events` first (built 2026-12-02), because every piece above writes to it; then the uploader on `batches` (built 2026-12-02), the claim page, `claim_reviews` with the decision form, the queue, and the reports.
+**Build order:** `audit_events` first (built 2026-12-02), because every piece above writes to it; then the uploader on `batches` and the claim page (both built 2026-12-02), `claim_reviews` with the decision form, the queue, and the reports.
 
 ## Logging and audit
 
@@ -468,7 +468,7 @@ App-wide work, not specific to ML, recorded here because it should be in place b
 
 | # | Change | Where |
 |---|---|---|
-| 1 | **Built 2026-12-02.** An `audit_events` table: one row per action (user, action, target, details, browser address for HTTP requests, time). The database refuses changes and deletions, and a user with audit rows cannot be deleted. It records logins (and failed logins, without what was typed), logouts, registration, password and account changes, admin changes to users, registration, NPPES, LEIE and fetch sources, rule adds, edits, switches and removals, and uploads (batch and counts, never file names). Admins see the latest 50 in an Audit Log panel on the Admin page. Still to come, as each piece is built: claim views, member-detail reveals, report exports, BA decisions and random-audit reviews. `Audit` in the web app lists every action. | Web app, new table |
+| 1 | **Built 2026-12-02.** An `audit_events` table: one row per action (user, action, target, details, browser address for HTTP requests, time). The database refuses changes and deletions, and a user with audit rows cannot be deleted. It records logins (and failed logins, without what was typed), logouts, registration, password and account changes, admin changes to users, registration, NPPES, LEIE and fetch sources, rule adds, edits, switches and removals, and uploads (batch and counts, never file names). Admins see the latest 50 in an Audit Log panel on the Admin page. Claim views, member-detail reveals and "show original" are recorded since the claim page (2026-12-02). Still to come, as each piece is built: report exports, BA decisions and random-audit reviews. `Audit` in the web app lists every action. | Web app, new table |
 | 2 | One log line per engine request: path, status, duration and claim count, never claim contents. The web app sends its request ID with each call, and the engine logs it. | Engine and web app |
 | 3 | **Done 2026-11-29.** Keep log history: rotate the previous run's logs into `logs/previous/` instead of overwriting them. | `scripts/start.sh` |
 | 4 | **Done 2026-11-29.** Keep the development debug level, and note in the README that `logs/` holds session tokens and claim IDs and must not be shared. | README |

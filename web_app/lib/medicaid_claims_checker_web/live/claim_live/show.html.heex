@@ -1,0 +1,230 @@
+<div class="px-4 py-10 sm:px-6 sm:py-16 lg:px-8 xl:px-28">
+  <div class="mx-auto max-w-5xl space-y-6">
+    <div>
+      <.link navigate={~p"/"} class="text-sm text-blue-700 hover:underline">&larr; Claims Intake</.link>
+    </div>
+
+    <%= case @state do %>
+      <% :loading -> %>
+        <div id="claim-loading" class="p-6 bg-white rounded-lg shadow-md text-gray-800">Loading claim…</div>
+
+      <% :not_found -> %>
+        <div id="claim-not-found" class="p-6 bg-white rounded-lg shadow-md">
+          <h1 class="text-2xl font-bold text-gray-900">Claim not found</h1>
+          <p class="mt-2 text-gray-800">There is no claim with this number.</p>
+        </div>
+
+      <% :loaded -> %>
+        <%!-- Header --%>
+        <div class="p-5 bg-white rounded-lg shadow-md">
+          <div class="flex flex-wrap items-start justify-between gap-4">
+            <div>
+              <h1 id="claim-title" class="text-3xl font-bold text-gray-900">
+                Claim <%= @summary.claim_id || "(no claim ID)" %>
+              </h1>
+              <p class="mt-1 text-sm text-gray-800">
+                <%= or_dash(@summary.transaction_type) %> · Total charges <span class="font-semibold"><%= or_dash(@summary.total_charges) %></span>
+              </p>
+            </div>
+            <span id="claim-risk" class={"px-3 py-1 text-sm font-semibold rounded-full #{risk_class(@findings.risk)}"}>
+              <%= @findings.risk %>
+              <%= if @findings.matched_rules > 0 do %>
+                · score <%= @findings.weighted_score %>
+              <% end %>
+            </span>
+          </div>
+          <dl class="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-1 text-sm">
+            <div class="flex gap-2"><dt class="text-gray-700">Batch</dt><dd class="text-gray-900"><%= @file.batch.batch_name || @file.batch.batch_id %></dd></div>
+            <div class="flex gap-2"><dt class="text-gray-700">Received</dt><dd class="text-gray-900"><%= format_time(@file.batch.inserted_at) %></dd></div>
+            <div class="flex gap-2"><dt class="text-gray-700">Uploaded by</dt><dd class="text-gray-900"><%= if @file.batch.uploaded_by, do: @file.batch.uploaded_by.email, else: "— (scheduled fetch, or before uploaders were recorded)" %></dd></div>
+            <div class="flex gap-2"><dt class="text-gray-700">File</dt><dd class="text-gray-900 font-mono text-xs self-center"><%= @file.filename %></dd></div>
+          </dl>
+          <p class="mt-3 text-xs text-gray-700">Findings are advisory. Whether this claim is a problem is a BA's decision.</p>
+        </div>
+
+        <%!-- Findings --%>
+        <section id="claim-findings" class="p-5 bg-white rounded-lg shadow-md">
+          <h2 class="text-xl font-semibold text-gray-900 mb-3">Findings</h2>
+          <%= if @findings.matched_results != [] do %>
+            <ul class="space-y-2">
+              <%= for mr <- @findings.matched_results do %>
+                <li class="bg-red-50 border border-red-200 rounded-lg p-3">
+                  <div class="flex items-center gap-2">
+                    <span class="text-sm font-semibold text-red-800"><%= mr.rule %></span>
+                    <span class={"px-1.5 py-0.5 text-xs font-bold rounded #{action_class(mr.action)}"}><%= mr.action %></span>
+                  </div>
+                  <p class="text-xs text-red-700 mt-0.5"><%= mr.detail %></p>
+                </li>
+              <% end %>
+            </ul>
+          <% else %>
+            <% {tone, message} = no_findings_message(@file, @findings) %>
+            <div class={[
+              "rounded-lg p-3 text-sm font-medium border",
+              case tone do
+                :green -> "bg-green-50 border-green-200 text-green-800"
+                :amber -> "bg-amber-50 border-amber-200 text-amber-900"
+                _ -> "bg-gray-50 border-gray-200 text-gray-800"
+              end
+            ]}>
+              <%= message %>
+            </div>
+          <% end %>
+
+          <%= if @findings.not_checked != [] do %>
+            <div class="mt-3 bg-amber-50 border border-amber-200 rounded-lg p-3">
+              <h3 class="text-xs font-semibold text-amber-900 uppercase mb-1">Not checked — missing or unusable data</h3>
+              <ul class="text-xs text-amber-800 space-y-0.5">
+                <%= for nc <- @findings.not_checked do %>
+                  <li><span class="font-medium"><%= nc.rule %></span><%= if nc.missing do %>: <%= nc.missing %><% end %></li>
+                <% end %>
+              </ul>
+            </div>
+          <% end %>
+        </section>
+
+        <%= if @has_claim do %>
+        <%!-- Summary --%>
+        <section id="claim-summary" class="p-5 bg-white rounded-lg shadow-md">
+          <h2 class="text-xl font-semibold text-gray-900 mb-3">Summary</h2>
+          <dl class="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-2 text-sm">
+            <div><dt class="text-gray-700">Payer</dt><dd class="text-gray-900"><%= or_dash(@summary.payer) %><%= if @summary.payer_id do %> (<%= @summary.payer_id %>)<% end %></dd></div>
+            <div><dt class="text-gray-700">Submitter</dt><dd class="text-gray-900"><%= or_dash(@summary.submitter) %></dd></div>
+            <div>
+              <dt class="text-gray-700">Billing provider</dt>
+              <dd class="text-gray-900">
+                <%= if @summary.billing_provider do %>
+                  <%= or_dash(@summary.billing_provider.name) %><br />
+                  <span class="text-xs">NPI <%= or_dash(@summary.billing_provider.npi) %> · taxonomy <%= or_dash(@summary.billing_provider.taxonomy) %></span>
+                  <%= if @summary.billing_provider.address do %><br /><span class="text-xs"><%= @summary.billing_provider.address %></span><% end %>
+                <% else %>
+                  —
+                <% end %>
+              </dd>
+            </div>
+            <div>
+              <dt class="text-gray-700">Rendering provider</dt>
+              <dd class="text-gray-900">
+                <%= if @summary.rendering_provider do %>
+                  <%= or_dash(@summary.rendering_provider.name) %><br />
+                  <span class="text-xs">NPI <%= or_dash(@summary.rendering_provider.npi) %></span>
+                <% else %>
+                  Same as billing
+                <% end %>
+              </dd>
+            </div>
+            <div><dt class="text-gray-700">Place of service</dt><dd class="text-gray-900"><%= or_dash(@summary.place_of_service) %></dd></div>
+            <div><dt class="text-gray-700">Frequency code</dt><dd class="text-gray-900"><%= or_dash(@summary.frequency_code) %></dd></div>
+            <%= if @summary.statement_from || @summary.statement_to do %>
+              <div><dt class="text-gray-700">Statement period</dt><dd class="text-gray-900"><%= or_dash(@summary.statement_from) %> to <%= or_dash(@summary.statement_to) %></dd></div>
+            <% end %>
+            <%= if @summary.admission_date do %>
+              <div><dt class="text-gray-700">Admission date</dt><dd class="text-gray-900"><%= @summary.admission_date %></dd></div>
+            <% end %>
+            <div><dt class="text-gray-700">Prior authorization</dt><dd class="text-gray-900"><%= or_dash(@summary.authorization_number) %></dd></div>
+            <div><dt class="text-gray-700">Member</dt><dd class="text-gray-900">Sex <%= or_dash(@summary.member_sex) %> · age <%= or_dash(@summary.member_age) %></dd></div>
+          </dl>
+        </section>
+
+        <%!-- Member details: hidden until revealed (audited) --%>
+        <section id="claim-member" class="p-5 bg-white rounded-lg shadow-md">
+          <div class="flex items-center justify-between">
+            <h2 class="text-xl font-semibold text-gray-900">Member details</h2>
+            <%= if @member do %>
+              <button id="hide-member" phx-click="hide_member" class="px-3 py-1.5 text-sm rounded-md border border-gray-300 bg-gray-100 hover:bg-gray-200 text-gray-800">Hide</button>
+            <% else %>
+              <button id="reveal-member" phx-click="reveal_member" class="px-3 py-1.5 text-sm rounded-md bg-blue-700 hover:bg-blue-800 text-white">Reveal member details</button>
+            <% end %>
+          </div>
+          <%= if @member do %>
+            <dl class="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-2 text-sm">
+              <div><dt class="text-gray-700">Patient</dt><dd class="text-gray-900"><%= or_dash(@member.patient_name) %></dd></div>
+              <div><dt class="text-gray-700">Subscriber</dt><dd class="text-gray-900"><%= or_dash(@member.subscriber_name) %></dd></div>
+              <div><dt class="text-gray-700">Member ID</dt><dd class="text-gray-900"><%= or_dash(@member.member_id) %></dd></div>
+              <div><dt class="text-gray-700">Date of birth</dt><dd class="text-gray-900"><%= or_dash(@member.date_of_birth) %></dd></div>
+              <div><dt class="text-gray-700">Address</dt><dd class="text-gray-900"><%= or_dash(@member.address) %></dd></div>
+              <div><dt class="text-gray-700">Group number</dt><dd class="text-gray-900"><%= or_dash(@member.group_number) %></dd></div>
+            </dl>
+          <% else %>
+            <p class="mt-2 text-sm text-gray-800">Names, member ID, date of birth and address are hidden. Revealing them is recorded in the audit log.</p>
+          <% end %>
+        </section>
+
+        <%!-- Diagnosis codes --%>
+        <section id="claim-diagnoses" class="p-5 bg-white rounded-lg shadow-md">
+          <h2 class="text-xl font-semibold text-gray-900 mb-3">Diagnosis codes</h2>
+          <%= if @diagnosis_codes == [] do %>
+            <p class="text-sm text-gray-800">None on the claim.</p>
+          <% else %>
+            <table class="w-full text-sm">
+              <thead><tr class="text-left text-gray-700"><th class="pr-4 font-medium">#</th><th class="pr-4 font-medium">Code</th><th class="font-medium">Kind</th></tr></thead>
+              <tbody>
+                <%= for d <- @diagnosis_codes do %>
+                  <tr class="border-t border-gray-100"><td class="py-1 pr-4"><%= d.pointer %></td><td class="py-1 pr-4 font-mono"><%= or_dash(d.code) %></td><td class="py-1"><%= d.kind %></td></tr>
+                <% end %>
+              </tbody>
+            </table>
+          <% end %>
+        </section>
+
+        <%!-- Service lines --%>
+        <section id="claim-lines" class="p-5 bg-white rounded-lg shadow-md overflow-x-auto">
+          <h2 class="text-xl font-semibold text-gray-900 mb-3">Service lines</h2>
+          <%= if @service_lines == [] do %>
+            <p class="text-sm text-gray-800">None on the claim.</p>
+          <% else %>
+            <table class="w-full text-sm">
+              <thead>
+                <tr class="text-left text-gray-700">
+                  <th class="pr-4 font-medium">Line</th>
+                  <th class="pr-4 font-medium">Date of service</th>
+                  <th class="pr-4 font-medium">Procedure</th>
+                  <th class="pr-4 font-medium">Modifiers</th>
+                  <th class="pr-4 font-medium">Units</th>
+                  <th class="pr-4 font-medium">Diagnosis</th>
+                  <th class="pr-4 font-medium">Place</th>
+                  <th class="font-medium text-right">Charge</th>
+                </tr>
+              </thead>
+              <tbody>
+                <%= for l <- @service_lines do %>
+                  <tr class="border-t border-gray-100">
+                    <td class="py-1 pr-4"><%= or_dash(l.line_number) %></td>
+                    <td class="py-1 pr-4"><%= or_dash(l.date_from) %><%= if l.date_to && l.date_to != l.date_from do %> to <%= l.date_to %><% end %></td>
+                    <td class="py-1 pr-4 font-mono"><%= or_dash(l.procedure_code) %><%= if l.revenue_code do %> <span class="text-xs text-gray-700">rev <%= l.revenue_code %></span><% end %></td>
+                    <td class="py-1 pr-4 font-mono"><%= if l.modifiers == [], do: "—", else: Enum.join(l.modifiers, ", ") %></td>
+                    <td class="py-1 pr-4"><%= or_dash(l.units) %> <%= l.unit_type %></td>
+                    <td class="py-1 pr-4"><%= or_dash(l.diagnosis_pointer) %></td>
+                    <td class="py-1 pr-4"><%= or_dash(l.place_of_service) %></td>
+                    <td class="py-1 text-right"><%= or_dash(l.charge) %></td>
+                  </tr>
+                <% end %>
+              </tbody>
+            </table>
+          <% end %>
+        </section>
+
+        <%!-- Original: holds member details, so it is a reveal (audited) --%>
+        <section id="claim-original" class="p-5 bg-white rounded-lg shadow-md">
+          <div class="flex items-center justify-between">
+            <h2 class="text-xl font-semibold text-gray-900">Original claim</h2>
+            <%= if @original do %>
+              <button id="hide-original" phx-click="hide_original" class="px-3 py-1.5 text-sm rounded-md border border-gray-300 bg-gray-100 hover:bg-gray-200 text-gray-800">Hide</button>
+            <% else %>
+              <button id="show-original" phx-click="show_original" class="px-3 py-1.5 text-sm rounded-md border border-gray-300 bg-white hover:bg-gray-100 text-gray-800">Show original</button>
+            <% end %>
+          </div>
+          <%= if @original do %>
+            <pre class="mt-3 p-3 bg-gray-50 border border-gray-200 rounded text-xs overflow-x-auto max-h-[32rem]"><%= @original %></pre>
+          <% else %>
+            <p class="mt-2 text-sm text-gray-800">The claim as stored, including member details. Showing it is recorded in the audit log.</p>
+          <% end %>
+        </section>
+        <% else %>
+          <div id="claim-not-stored" class="p-5 bg-amber-50 border border-amber-200 rounded-lg text-sm text-amber-900">
+            The claim itself was not kept, only the rules engine's findings above. Claims evaluated before October 2026 were stored this way.
+          </div>
+        <% end %>
+    <% end %>
+  </div>
+</div>

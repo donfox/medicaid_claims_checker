@@ -14,6 +14,8 @@ defmodule MedicaidClaimsCheckerWeb.ReviewLive.Index do
   alias MedicaidClaimsChecker.Reviews
   alias MedicaidClaimsChecker.Accounts.User
 
+  import MedicaidClaimsCheckerWeb.ClaimFormat, only: [format_time: 1, risk_class: 1]
+
   @state_labels %{
     "none" => "No decision yet",
     "open" => "Needs more information",
@@ -79,17 +81,5 @@ defmodule MedicaidClaimsCheckerWeb.ReviewLive.Index do
   defp state_class(:awaiting_sign_off), do: "bg-amber-100 text-amber-900"
   defp state_class(:returned), do: "bg-purple-100 text-purple-900"
 
-  defp risk_class("CriticalRisk"), do: "bg-red-100 text-red-800"
-  defp risk_class("HighRisk"), do: "bg-orange-100 text-orange-800"
-  defp risk_class("MediumRisk"), do: "bg-yellow-100 text-yellow-800"
-  defp risk_class("LowRisk"), do: "bg-green-100 text-green-900"
-  defp risk_class(_), do: "bg-gray-100 text-gray-800"
-
   defp triggered_rules(findings), do: findings.matched_results |> Enum.map(& &1.rule) |> Enum.uniq()
-
-  # The same zone and format as Jobs History and the claim page.
-  defp format_time(%DateTime{} = t),
-    do: t |> DateTime.shift_zone!("America/New_York") |> Calendar.strftime("%b %d, %Y %I:%M %p %Z")
-
-  defp format_time(%NaiveDateTime{} = t), do: t |> DateTime.from_naive!("Etc/UTC") |> format_time()
 end

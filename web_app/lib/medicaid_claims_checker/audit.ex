@@ -69,6 +69,7 @@ defmodule MedicaidClaimsChecker.Audit do
     "claim.viewed" => "Viewed a claim",
     "claim.member_revealed" => "Revealed a claim's member details",
     "claim.original_shown" => "Showed a claim's original (member details)",
+    "claim.report_viewed" => "Opened a claim's report",
     "claim.decision_recorded" => "Recorded a decision on a claim",
     "claim.referral_signed_off" => "Signed off a referral",
     "claim.referral_returned" => "Returned a referral",

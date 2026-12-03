@@ -410,9 +410,9 @@ Decided 2026-12-01: each recommendation was accepted. Decision 3 was relaxed for
 
 ## BA claim review
 
-Designed and accepted 2026-11-23, for Edition 2. Partly built 2026-12-02/03: the claim page, decisions (`claim_reviews`) and the review queue; the reports are still to come. Business analysts (BAs) are the reviewers.
+Designed and accepted 2026-11-23, for Edition 2. Partly built 2026-12-02/03: the claim page, decisions (`claim_reviews`), the review queue and the claim report; the decisions report is still to come. Business analysts (BAs) are the reviewers.
 
-**Today** a BA can find claims waiting for review in the queue (built 2026-12-03), take one, and record a decision on its claim page (built 2026-12-02), but cannot yet produce a report showing who reviewed what. Since 2026-12-02 each batch records who uploaded it (empty for a scheduled fetch), shown as "by <email>" in Jobs History.
+**Today** a BA can find claims waiting for review in the queue (built 2026-12-03), take one, and record a decision on its claim page (built 2026-12-02), and print or save a claim report for one claim (built 2026-12-03), but cannot yet export the decisions across claims. Since 2026-12-02 each batch records who uploaded it (empty for a scheduled fetch), shown as "by <email>" in Jobs History.
 
 **Pages and reports:**
 
@@ -422,7 +422,7 @@ Designed and accepted 2026-11-23, for Edition 2. Partly built 2026-12-02/03: the
 | Review queue, `/review` | **Built 2026-12-03** ("Review queue" in the top bar). Claims that are flagged or not assessed and have no final decision, across batches and unaffected by clearing Jobs History; highest risk first, then oldest. Tabs for all, assigned to me and unassigned, and a review-status filter. A BA takes a claim ("Take") and can give it back ("Release"); one BA per claim, kept in `claim_assignments`, and both written to the audit log. Shows no member details, so viewing it is not audited. The random audit sample is not built yet, so clean claims are not listed. |
 | Link from Jobs History | Each claim row in Jobs History on Claims Intake links to its claim page, so a flagged claim can be opened straight from its upload. The review itself happens on the claim page; Claims Intake stays the upload log. (Added 2026-11-29; built 2026-12-02 as an "Open claim page" button in the expanded claim.) |
 | Decision form | **Built 2026-12-02** on the claim page. Outcome, agree or disagree for each triggered rule, and a note (needed for *Needs more information*, *Refer for investigation* and a returned referral). Saved with the BA and time. A changed decision is a new row, so the history stays intact. A decision made over a review the BA hadn't seen is refused. For now only flagged and not-assessed claims can be reviewed; clean claims wait for the random audit sample. |
-| Claim report | One claim, printable or saved as PDF. |
+| Claim report, `/claims/:id/report` | **Built 2026-12-03**, opened from "Claim report" on the claim page. One claim, printable or saved as PDF from the browser: findings, review status and full history (BAs' notes as written), claim details, diagnosis codes and service lines. Member names, ID, date of birth and address are left out (sex and age only). Each one opened is written to the audit log, and the browser is told not to keep a copy. |
 | Decisions report | Decisions across claims, as CSV. Each export is written to the audit log. |
 
 **Outcomes:**
@@ -444,7 +444,7 @@ Designed and accepted 2026-11-23, for Edition 2. Partly built 2026-12-02/03: the
 - Reports leave out member names and IDs.
 - CSV exports neutralize cells that a spreadsheet would run as a formula, because notes are free text.
 
-**Build order:** `audit_events` first (built 2026-12-02), because every piece above writes to it; then the uploader on `batches`, the claim page, and `claim_reviews` with the decision form (all built 2026-12-02); then the queue (built 2026-12-03) and the reports.
+**Build order:** `audit_events` first (built 2026-12-02), because every piece above writes to it; then the uploader on `batches`, the claim page, and `claim_reviews` with the decision form (all built 2026-12-02); then the queue and the claim report (both built 2026-12-03) and the decisions report.
 
 ## Logging and audit
 

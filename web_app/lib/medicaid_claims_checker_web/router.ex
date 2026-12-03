@@ -27,6 +27,9 @@ defmodule MedicaidClaimsCheckerWeb.Router do
       live("/claims/:id", ClaimLive.Show, :show)
       live("/review", ReviewLive.Index, :index)
     end
+
+    # Printable; leaves out member names and IDs (ClaimReportController).
+    get("/claims/:id/report", ClaimReportController, :show)
   end
 
   scope "/admin", MedicaidClaimsCheckerWeb do

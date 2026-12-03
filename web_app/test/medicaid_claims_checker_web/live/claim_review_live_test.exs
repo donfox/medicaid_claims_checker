@@ -150,4 +150,10 @@ defmodule MedicaidClaimsCheckerWeb.ClaimReviewLiveTest do
     assert has_element?(view, "#review-not-needed")
     refute has_element?(view, "#review-form")
   end
+
+  test "the claim page links to the claim report", %{ba: ba} do
+    file = claim()
+    view = open(ba, file)
+    assert has_element?(view, ~s(#claim-report-link[href="/claims/#{file.id}/report"][target="_blank"]))
+  end
 end

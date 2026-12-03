@@ -32,12 +32,23 @@
                 <%= or_dash(@summary.transaction_type) %> · Total charges <span class="font-semibold"><%= or_dash(@summary.total_charges) %></span>
               </p>
             </div>
-            <span id="claim-risk" class={"px-3 py-1 text-sm font-semibold rounded-full #{risk_class(@findings.risk)}"}>
-              <%= @findings.risk %>
-              <%= if @findings.matched_rules > 0 do %>
-                · score <%= @findings.weighted_score %>
-              <% end %>
-            </span>
+            <div class="flex flex-col items-end gap-2">
+              <span id="claim-risk" class={"px-3 py-1 text-sm font-semibold rounded-full #{risk_class(@findings.risk)}"}>
+                <%= @findings.risk %>
+                <%= if @findings.matched_rules > 0 do %>
+                  · score <%= @findings.weighted_score %>
+                <% end %>
+              </span>
+              <a
+                id="claim-report-link"
+                href={~p"/claims/#{@file.id}/report"}
+                target="_blank"
+                rel="noopener"
+                class="px-3 py-1.5 text-sm font-medium rounded-md border border-gray-300 bg-white hover:bg-gray-100 text-gray-900"
+              >
+                Claim report
+              </a>
+            </div>
           </div>
           <dl class="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-1 text-sm">
             <div class="flex gap-2"><dt class="text-gray-700">Batch</dt><dd class="text-gray-900"><%= @file.batch.batch_name || @file.batch.batch_id %></dd></div>

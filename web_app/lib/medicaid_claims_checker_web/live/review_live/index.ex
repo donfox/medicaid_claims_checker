@@ -25,7 +25,14 @@ defmodule MedicaidClaimsCheckerWeb.ReviewLive.Index do
 
   @impl true
   def mount(_params, _session, socket) do
-    {:ok, socket |> assign(:page_title, "Review queue") |> assign(:error, nil)}
+    today = DateTime.now!("America/New_York") |> DateTime.to_date()
+
+    {:ok,
+     socket
+     |> assign(:page_title, "Review queue")
+     |> assign(:error, nil)
+     |> assign(:export_from, Date.add(today, -30))
+     |> assign(:export_to, today)}
   end
 
   @impl true

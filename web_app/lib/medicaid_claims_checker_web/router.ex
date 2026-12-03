@@ -30,6 +30,8 @@ defmodule MedicaidClaimsCheckerWeb.Router do
 
     # Printable; leaves out member names and IDs (ClaimReportController).
     get("/claims/:id/report", ClaimReportController, :show)
+    # The decisions report, as CSV (DecisionsExportController).
+    get("/reviews/decisions.csv", DecisionsExportController, :show)
   end
 
   scope "/admin", MedicaidClaimsCheckerWeb do

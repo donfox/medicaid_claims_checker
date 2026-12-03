@@ -17,7 +17,8 @@ defmodule MedicaidClaimsCheckerWeb.ClaimLive.Show do
   """
   use MedicaidClaimsCheckerWeb, :live_view
 
-  alias MedicaidClaimsChecker.{Audit, Claims}
+  alias MedicaidClaimsChecker.{Audit, Claims, Reviews}
+  alias MedicaidClaimsChecker.Accounts.User
   alias MedicaidClaimsChecker.Claims.{ClaimView, Findings}
 
   @impl true
@@ -57,7 +58,31 @@ defmodule MedicaidClaimsCheckerWeb.ClaimLive.Show do
         |> assign(:diagnosis_codes, ClaimView.diagnosis_codes(claim))
         |> assign(:service_lines, ClaimView.service_lines(claim))
         |> assign(:findings, Findings.from_report(file.evaluation_report, file.status))
+        |> assign(:review_errors, [])
+        |> assign_reviews()
+        |> reset_review_forms()
     end
+  end
+
+  # The claim's reviews, where they stand, and the newest one's ID, which
+  # the decision form sends back so a BA never decides over a review they
+  # haven't seen.
+  defp assign_reviews(socket) do
+    file = socket.assigns.file
+    reviews = Reviews.list_for_claim(file.id)
+
+    socket
+    |> assign(:reviews, reviews)
+    |> assign(:review_status, Reviews.status(reviews))
+    |> assign(:review_reason, Reviews.review_reason(file))
+    |> assign(:newest_review_id, reviews |> List.first() |> then(&(&1 && to_string(&1.id))) || "")
+    |> assign(:triggered_rules, socket.assigns.findings.matched_results |> Enum.map(& &1.rule) |> Enum.uniq())
+  end
+
+  defp reset_review_forms(socket) do
+    socket
+    |> assign(:review_form, to_form(%{"outcome" => "", "note" => "", "rule_opinions" => %{}}, as: :review))
+    |> assign(:sign_off_form, to_form(%{"note" => ""}, as: :sign_off))
   end
 
   @impl true
@@ -76,6 +101,50 @@ defmodule MedicaidClaimsCheckerWeb.ClaimLive.Show do
   end
 
   def handle_event("hide_original", _params, socket), do: {:noreply, assign(socket, :original, nil)}
+
+  # Keeps what the BA has chosen and typed while they fill in the form.
+  def handle_event("review_changed", %{"review" => params}, socket),
+    do: {:noreply, assign(socket, :review_form, to_form(params, as: :review))}
+
+  def handle_event("decide", %{"review" => params}, %{assigns: %{state: :loaded}} = socket) do
+    params = Map.put(params, "based_on", socket.assigns.newest_review_id)
+
+    case Reviews.record_decision(socket.assigns.current_user, socket.assigns.file, params) do
+      {:ok, review} ->
+        {:noreply,
+         socket
+         |> assign(:review_errors, [])
+         |> assign_reviews()
+         |> reset_review_forms()
+         |> put_flash(:info, "Decision recorded: #{Reviews.outcome_label(review.outcome)}.")}
+
+      {:error, errors} ->
+        {:noreply,
+         socket
+         |> assign(:review_errors, errors)
+         |> assign(:review_form, to_form(params, as: :review))
+         |> assign_reviews()}
+    end
+  end
+
+  def handle_event("sign_off", %{"sign_off" => params}, %{assigns: %{state: :loaded}} = socket) do
+    case Reviews.record_sign_off(socket.assigns.current_user, socket.assigns.file, params) do
+      {:ok, review} ->
+        {:noreply,
+         socket
+         |> assign(:review_errors, [])
+         |> assign_reviews()
+         |> reset_review_forms()
+         |> put_flash(:info, "#{Reviews.outcome_label(review.outcome)}.")}
+
+      {:error, errors} ->
+        {:noreply,
+         socket
+         |> assign(:review_errors, errors)
+         |> assign(:sign_off_form, to_form(params, as: :sign_off))
+         |> assign_reviews()}
+    end
+  end
 
   def handle_event(_event, _params, socket), do: {:noreply, socket}
 
@@ -96,6 +165,32 @@ defmodule MedicaidClaimsCheckerWeb.ClaimLive.Show do
 
       true ->
         {:green, "No rules triggered."}
+    end
+  end
+
+  # One line saying where the claim's review stands.
+  defp review_status_text(%{state: :none}), do: "No decision yet."
+  defp review_status_text(%{state: :open, decision: d}), do: "Open: #{who_when(d)} asked for more information."
+
+  defp review_status_text(%{state: :awaiting_sign_off, decision: d}),
+    do: "Referred for investigation by #{who_when(d)}; waiting for a second BA to sign off."
+
+  defp review_status_text(%{state: :returned, sign_off: s}),
+    do: "Open: the referral was returned by #{who_when(s)}. A new decision is needed."
+
+  defp review_status_text(%{state: :final, decision: d, sign_off: s}),
+    do: "Final: referred for investigation by #{who_when(d)}, signed off by #{who_when(s)}."
+
+  defp review_status_text(%{state: :final, decision: d}),
+    do: "Final: #{Reviews.outcome_label(d.outcome)}, by #{who_when(d)}."
+
+  defp who_when(review), do: "#{reviewer(review)} on #{format_time(review.inserted_at)}"
+
+  # The name, with the email so two BAs with the same name are told apart.
+  defp reviewer(%{user: %User{} = user}) do
+    case User.full_name(user) do
+      email when email == user.email -> email
+      name -> "#{name} (#{user.email})"
     end
   end
 

@@ -171,8 +171,14 @@ plan, and the [ML path's open issues](ML_PLAN.md#issues-to-resolve-before-buildi
   had an NPI. An entry whose name matches several individuals (3,989), or
   none, is not checked. Exclusions lifted before the first import are
   unknown, because OIG's full file lists only current ones.
+- **Anyone logged in can review claims.** The app has users and admins but
+  no BA role, so every active user can open claim pages, reveal member
+  details, record decisions and sign off referrals. Each of these is in the
+  audit log, and a referral needs a second user, but production should limit
+  them to BAs.
 - **Claim data is not encrypted at rest.** `edi_files` holds claims with
-  patient details in plain form; only fetch-source credentials are encrypted
+  patient details in plain form, and `claim_reviews` notes may mention
+  members; only fetch-source credentials are encrypted
   (with `CLOAK_KEY`). Production needs database or disk encryption.
 - **No CI and no container setup.** Tests run locally through the scripts in
   `scripts/`; nothing runs them on each push, and there is no Dockerfile for

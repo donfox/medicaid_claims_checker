@@ -14,8 +14,9 @@ defmodule MedicaidClaimsChecker.Audit do
   the error is logged and the action stands: an audit failure doesn't undo
   a user's change.
 
-  Claim views and member-detail reveals are recorded by the claim page.
-  Later work adds report exports and BA decisions (see "BA claim review" in docs/ML_PLAN.md).
+  Claim views, member-detail reveals, BA decisions and sign-offs are
+  recorded by the claim page. Later work adds report exports (see "BA
+  claim review" in docs/ML_PLAN.md).
   """
 
   import Ecto.Query
@@ -67,7 +68,10 @@ defmodule MedicaidClaimsChecker.Audit do
 
     "claim.viewed" => "Viewed a claim",
     "claim.member_revealed" => "Revealed a claim's member details",
-    "claim.original_shown" => "Showed a claim's original (member details)"
+    "claim.original_shown" => "Showed a claim's original (member details)",
+    "claim.decision_recorded" => "Recorded a decision on a claim",
+    "claim.referral_signed_off" => "Signed off a referral",
+    "claim.referral_returned" => "Returned a referral"
   }
   @action_names Map.keys(@actions)
 

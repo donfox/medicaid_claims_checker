@@ -4,6 +4,12 @@
       <.link navigate={~p"/"} class="text-sm text-blue-700 hover:underline">&larr; Claims Intake</.link>
     </div>
 
+    <%= if Phoenix.Flash.get(@flash, :info) do %>
+      <div id="claim-flash" role="status" class="p-4 bg-blue-100 border border-blue-300 rounded-lg text-sm text-blue-900">
+        {Phoenix.Flash.get(@flash, :info)}
+      </div>
+    <% end %>
+
     <%= case @state do %>
       <% :loading -> %>
         <div id="claim-loading" class="p-6 bg-white rounded-lg shadow-md text-gray-800">Loading claim…</div>
@@ -79,6 +85,142 @@
                   <li><span class="font-medium"><%= nc.rule %></span><%= if nc.missing do %>: <%= nc.missing %><% end %></li>
                 <% end %>
               </ul>
+            </div>
+          <% end %>
+        </section>
+
+        <%!-- Review: the BA's decision (docs/ML_PLAN.md, "BA claim review") --%>
+        <section id="claim-review" class="p-5 bg-white rounded-lg shadow-md space-y-4">
+          <div>
+            <h2 class="text-xl font-semibold text-gray-900">Review</h2>
+            <p id="review-status" class="mt-1 text-sm text-gray-900">{review_status_text(@review_status)}</p>
+          </div>
+
+          <%= if @review_errors != [] do %>
+            <ul id="review-errors" role="alert" class="p-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-800 list-disc list-inside">
+              <%= for e <- @review_errors do %>
+                <li>{e}</li>
+              <% end %>
+            </ul>
+          <% end %>
+
+          <%= cond do %>
+            <% @review_reason == :not_reviewable -> %>
+              <p id="review-not-needed" class="text-sm text-gray-800">
+                <%= if @file.status == "translated" do %>
+                  This claim has not been evaluated, so there is nothing to review yet.
+                <% else %>
+                  No rule was triggered, so this claim does not need a review. Clean claims will be reviewed through the random audit sample once it is built.
+                <% end %>
+              </p>
+
+            <% @review_status.state == :awaiting_sign_off and @review_status.decision.user_id != @current_user.id -> %>
+              <% referral = @review_status.decision %>
+              <.form for={@sign_off_form} id="sign-off-form" phx-submit="sign_off" class="p-4 bg-amber-50 border border-amber-200 rounded-lg space-y-3">
+                <h3 class="text-sm font-semibold text-amber-900">Sign off or return this referral</h3>
+                <p class="text-sm text-amber-900">
+                  {reviewer(referral)} referred this claim for investigation. A referral is an outcome of review, not a finding of fraud.
+                </p>
+                <%= if referral.note do %>
+                  <blockquote class="pl-3 border-l-4 border-amber-300 text-sm text-gray-900 whitespace-pre-line">{referral.note}</blockquote>
+                <% end %>
+                <input type="hidden" name="sign_off[referral_id]" value={referral.id} />
+                <label class="block text-sm text-gray-900" for="sign-off-note">
+                  Note <span class="text-gray-700">(needed to return it)</span>
+                </label>
+                <textarea id="sign-off-note" name="sign_off[note]" rows="3" maxlength="5000" class="w-full rounded-md border border-gray-300 p-2 text-sm text-gray-900">{@sign_off_form[:note].value}</textarea>
+                <div class="flex gap-2">
+                  <button id="sign-off-confirm" type="submit" name="sign_off[result]" value="signed_off" class="px-4 py-2 text-sm font-medium rounded-md bg-blue-700 hover:bg-blue-800 text-white">Sign off referral</button>
+                  <button id="sign-off-return" type="submit" name="sign_off[result]" value="returned" class="px-4 py-2 text-sm font-medium rounded-md border border-gray-300 bg-white hover:bg-gray-100 text-gray-900">Return referral</button>
+                </div>
+              </.form>
+
+            <% true -> %>
+              <%= if @review_status.state == :awaiting_sign_off do %>
+                <p id="review-own-referral" class="text-sm text-amber-900">Another BA must sign off your referral. You can still change your decision below.</p>
+              <% end %>
+
+              <.form for={@review_form} id="review-form" phx-change="review_changed" phx-submit="decide" class="space-y-4">
+                <h3 class="text-sm font-semibold text-gray-900">
+                  {if @review_status.state == :none, do: "Record a decision", else: "Change the decision"}
+                </h3>
+
+                <fieldset>
+                  <legend class="text-sm text-gray-900 mb-1">Outcome</legend>
+                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <%= for outcome <- Reviews.decision_outcomes() do %>
+                      <label class={[
+                        "flex items-center gap-2 p-2 rounded-md border text-sm cursor-pointer",
+                        if(@review_form[:outcome].value == outcome, do: "border-blue-600 bg-blue-50", else: "border-gray-300")
+                      ]}>
+                        <input type="radio" id={"outcome-#{outcome}"} name="review[outcome]" value={outcome} checked={@review_form[:outcome].value == outcome} />
+                        <span class="text-gray-900">{Reviews.outcome_label(outcome)}</span>
+                      </label>
+                    <% end %>
+                  </div>
+                  <p class="mt-1 text-xs text-gray-700">
+                    Needs more information keeps the claim open. Refer for investigation is final only after a second BA signs it off.
+                  </p>
+                </fieldset>
+
+                <%= if @triggered_rules != [] do %>
+                  <fieldset>
+                    <legend class="text-sm text-gray-900 mb-1">Do you agree with each triggered rule?</legend>
+                    <table class="text-sm">
+                      <tbody>
+                        <%= for rule <- @triggered_rules do %>
+                          <% value = (@review_form[:rule_opinions].value || %{})[rule] %>
+                          <tr>
+                            <td class="py-1 pr-6 font-medium text-gray-900">{rule}</td>
+                            <%= for {choice, label} <- [{"agree", "Agree"}, {"disagree", "Disagree"}] do %>
+                              <td class="py-1 pr-4">
+                                <label class="flex items-center gap-1 text-gray-900">
+                                  <input type="radio" name={"review[rule_opinions][#{rule}]"} value={choice} checked={value == choice} />
+                                  {label}
+                                </label>
+                              </td>
+                            <% end %>
+                          </tr>
+                        <% end %>
+                      </tbody>
+                    </table>
+                  </fieldset>
+                <% end %>
+
+                <div>
+                  <label class="block text-sm text-gray-900" for="review-note">
+                    Note <span class="text-gray-700">(needed for Needs more information and Refer for investigation)</span>
+                  </label>
+                  <textarea id="review-note" name="review[note]" rows="3" maxlength="5000" class="mt-1 w-full rounded-md border border-gray-300 p-2 text-sm text-gray-900">{@review_form[:note].value}</textarea>
+                  <p class="text-xs text-gray-700">Other BAs see this note. Include no more member details than the decision needs.</p>
+                </div>
+
+                <button id="record-decision" type="submit" class="px-4 py-2 text-sm font-medium rounded-md bg-blue-700 hover:bg-blue-800 text-white">Record decision</button>
+              </.form>
+          <% end %>
+
+          <%= if @reviews != [] do %>
+            <div id="review-history">
+              <h3 class="text-sm font-semibold text-gray-900 mb-2">Review history</h3>
+              <ol class="space-y-2">
+                <%= for r <- @reviews do %>
+                  <li id={"review-#{r.id}"} class="p-3 border border-gray-200 rounded-lg text-sm">
+                    <div class="flex flex-wrap items-center gap-x-2 text-gray-900">
+                      <span class="font-semibold">{Reviews.outcome_label(r.outcome)}</span>
+                      <span class="text-gray-700">by {reviewer(r)} on {format_time(r.inserted_at)}</span>
+                      <span class="text-xs text-gray-700">· {Reviews.reason_label(r.reason)}</span>
+                    </div>
+                    <%= if r.rule_opinions != %{} do %>
+                      <p class="mt-1 text-xs text-gray-800">
+                        <%= for {{rule, opinion}, i} <- Enum.with_index(Enum.sort(r.rule_opinions)) do %>{if i > 0, do: " · "}{rule}: {opinion}<% end %>
+                      </p>
+                    <% end %>
+                    <%= if r.note do %>
+                      <p class="mt-1 text-gray-900 whitespace-pre-line">{r.note}</p>
+                    <% end %>
+                  </li>
+                <% end %>
+              </ol>
             </div>
           <% end %>
         </section>

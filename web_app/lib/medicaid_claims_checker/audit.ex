@@ -71,7 +71,9 @@ defmodule MedicaidClaimsChecker.Audit do
     "claim.original_shown" => "Showed a claim's original (member details)",
     "claim.decision_recorded" => "Recorded a decision on a claim",
     "claim.referral_signed_off" => "Signed off a referral",
-    "claim.referral_returned" => "Returned a referral"
+    "claim.referral_returned" => "Returned a referral",
+    "claim.assigned" => "Took a claim from the review queue",
+    "claim.released" => "Released a claim back to the review queue"
   }
   @action_names Map.keys(@actions)
 

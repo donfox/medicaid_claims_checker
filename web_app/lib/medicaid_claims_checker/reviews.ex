@@ -25,13 +25,17 @@ defmodule MedicaidClaimsChecker.Reviews do
   For now only claims the rules engine flagged or could not assess can be
   reviewed. Clean claims will be reviewable through the random audit
   sample once it is built (docs/ML_PLAN.md, "Limits of the whole system").
+
+  The **review queue** (`list_queue/2`) is every reviewable claim without a
+  final decision, across all batches. A BA can take a claim from it
+  (`assign/2`) and give it back (`release/2`); at most one BA has a claim.
   """
 
   import Ecto.Query
 
   alias MedicaidClaimsChecker.{Audit, Repo}
   alias MedicaidClaimsChecker.Claims.{EdiFile, Findings}
-  alias MedicaidClaimsChecker.Reviews.Review
+  alias MedicaidClaimsChecker.Reviews.{Assignment, Review}
 
   @outcome_labels %{
     "problem_confirmed" => "Problem confirmed",
@@ -204,6 +208,187 @@ defmodule MedicaidClaimsChecker.Reviews do
       end
     end)
     |> audit(user)
+  end
+
+  ## Review queue
+
+  @queue_states ~w(none open awaiting_sign_off returned)
+  @assignment_filters ~w(all mine unassigned)
+
+  @doc "The review states the queue can be filtered by (see `status/1`)."
+  def queue_states, do: @queue_states
+
+  @doc "The assignment filters: all, mine or unassigned."
+  def assignment_filters, do: @assignment_filters
+
+  @doc """
+  The review queue: claims the rules flagged or could not assess whose
+  review is not final, across all batches, highest risk first and then
+  oldest first. It reads nothing that names a member: only the claim's ID
+  is taken from the stored claim.
+
+  Options: `:assigned` ("all", "mine" or "unassigned"), `:state` (nil or
+  one of `queue_states/0`) and `:limit` (default 200).
+
+  Returns `%{entries: [...], total: n}`, where `total` counts every match.
+  Each entry has `:id`, `:claim_id`, `:status`, `:received_at`, `:batch`,
+  `:reason`, `:findings`, `:state`, `:decision_user_id` and `:assignee`
+  (a `%User{}` or nil).
+  """
+  def list_queue(user, opts \\ []) do
+    query = queue_query(user, opts[:assigned] || "all", opts[:state])
+
+    entries =
+      query
+      |> order_by([f, b],
+        asc:
+          fragment(
+            "CASE ?->>'overallRisk' WHEN 'CriticalRisk' THEN 0 WHEN 'HighRisk' THEN 1 WHEN 'MediumRisk' THEN 2 ELSE 3 END",
+            f.evaluation_report
+          ),
+        asc: b.inserted_at,
+        asc: f.id
+      )
+      |> limit(^(opts[:limit] || 200))
+      |> select([f, b, d, s, a, u], %{
+        id: f.id,
+        claim_id: fragment("?->>'claim_id'", f.json_output),
+        status: f.status,
+        evaluation_report: f.evaluation_report,
+        received_at: b.inserted_at,
+        batch: coalesce(b.batch_name, b.batch_id),
+        decision_outcome: d.outcome,
+        decision_user_id: d.user_id,
+        sign_off_outcome: s.outcome,
+        assignee: u
+      })
+      |> Repo.all()
+      |> Enum.map(&queue_entry/1)
+
+    %{entries: entries, total: count(query)}
+  end
+
+  @doc "How many claims are in the queue: `%{all: n, mine: n, unassigned: n}`."
+  def queue_counts(user) do
+    Map.new(@assignment_filters, &{String.to_atom(&1), count(queue_query(user, &1, nil))})
+  end
+
+  defp count(query), do: query |> exclude(:order_by) |> select([f], count(f.id)) |> Repo.one()
+
+  defp queue_query(user, assigned, state) do
+    newest_decisions =
+      from(r in Review,
+        where: r.kind == "decision",
+        distinct: r.edi_file_id,
+        order_by: [asc: r.edi_file_id, desc: r.inserted_at, desc: r.id],
+        select: %{id: r.id, edi_file_id: r.edi_file_id, outcome: r.outcome, user_id: r.user_id}
+      )
+
+    from(f in EdiFile,
+      join: b in assoc(f, :batch),
+      left_join: d in subquery(newest_decisions),
+      on: d.edi_file_id == f.id,
+      left_join: s in Review,
+      on: s.kind == "sign_off" and s.confirms_review_id == d.id,
+      left_join: a in Assignment,
+      on: a.edi_file_id == f.id,
+      left_join: u in assoc(a, :user),
+      # Reviewable: the same test as review_reason/1.
+      where:
+        f.status == "not_assessed" or
+          (f.status == "evaluated" and coalesce(fragment("(?->>'matchedRules')::int", f.evaluation_report), 0) > 0),
+      # Not final: the same test as status/1.
+      where:
+        is_nil(d.id) or d.outcome == "needs_more_info" or
+          (d.outcome == "refer_for_investigation" and (is_nil(s.id) or s.outcome == "returned"))
+    )
+    |> filter_assigned(assigned, user)
+    |> filter_state(state)
+  end
+
+  defp filter_assigned(query, "mine", user), do: where(query, [f, b, d, s, a], a.user_id == ^user.id)
+  defp filter_assigned(query, "unassigned", _user), do: where(query, [f, b, d, s, a], is_nil(a.id))
+  defp filter_assigned(query, _all, _user), do: query
+
+  defp filter_state(query, "none"), do: where(query, [f, b, d], is_nil(d.id))
+  defp filter_state(query, "open"), do: where(query, [f, b, d], d.outcome == "needs_more_info")
+
+  defp filter_state(query, "awaiting_sign_off"),
+    do: where(query, [f, b, d, s], d.outcome == "refer_for_investigation" and is_nil(s.id))
+
+  defp filter_state(query, "returned"),
+    do: where(query, [f, b, d, s], d.outcome == "refer_for_investigation" and s.outcome == "returned")
+
+  defp filter_state(query, _any), do: query
+
+  defp queue_entry(row) do
+    state =
+      case {row.decision_outcome, row.sign_off_outcome} do
+        {nil, _} -> :none
+        {"needs_more_info", _} -> :open
+        {"refer_for_investigation", "returned"} -> :returned
+        {"refer_for_investigation", nil} -> :awaiting_sign_off
+      end
+
+    row
+    |> Map.take([:id, :claim_id, :status, :received_at, :batch, :decision_user_id, :assignee])
+    |> Map.merge(%{
+      reason: if(row.status == "not_assessed", do: "not_assessed", else: "flagged"),
+      findings: Findings.from_report(row.evaluation_report, row.status),
+      state: state
+    })
+  end
+
+  @doc """
+  `user` takes claim `edi_file_id` from the queue. Refused when the claim
+  is not in the queue (not reviewable, or its review is final) or another
+  BA already has it.
+
+  Returns `{:ok, assignment}` or `{:error, message}`.
+  """
+  def assign(user, edi_file_id) do
+    Repo.transaction(fn ->
+      with %EdiFile{} = file <- Repo.one(from(e in EdiFile, where: e.id == ^edi_file_id, lock: "FOR UPDATE")),
+           {:ok, _reason} <- review_reason(file),
+           state when state != :final <- status(list_for_claim(file.id)).state,
+           # The claim row is locked, so nobody can take it between this
+           # check and the insert (the unique index is the backstop).
+           nil <- Repo.get_by(Assignment, edi_file_id: file.id),
+           {:ok, assignment} <-
+             %Assignment{} |> Assignment.changeset(%{edi_file_id: file.id, user_id: user.id}) |> Repo.insert() do
+        assignment
+      else
+        %Assignment{user_id: id} when id == user.id -> Repo.rollback("You already have this claim.")
+        %Assignment{} -> Repo.rollback("Another BA has already taken this claim.")
+        {:error, %Ecto.Changeset{}} -> Repo.rollback("Another BA has already taken this claim.")
+        _ -> Repo.rollback("This claim no longer needs a review.")
+      end
+    end)
+    |> case do
+      {:ok, assignment} ->
+        Audit.record(user, "claim.assigned", target: {"claim", assignment.edi_file_id})
+        {:ok, assignment}
+
+      error ->
+        error
+    end
+  end
+
+  @doc """
+  `user` gives claim `edi_file_id` back to the queue. Only the BA who has
+  it can release it.
+
+  Returns `:ok` or `{:error, message}`.
+  """
+  def release(user, edi_file_id) do
+    case Repo.delete_all(from(a in Assignment, where: a.edi_file_id == ^edi_file_id and a.user_id == ^user.id)) do
+      {1, _} ->
+        Audit.record(user, "claim.released", target: {"claim", edi_file_id})
+        :ok
+
+      {0, _} ->
+        {:error, "You don't have this claim, so you can't release it."}
+    end
   end
 
   # Runs `fun` with the claim locked, so two BAs saving at once are

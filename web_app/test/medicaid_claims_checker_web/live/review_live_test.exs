@@ -1,0 +1,112 @@
+defmodule MedicaidClaimsCheckerWeb.ReviewLiveTest do
+  @moduledoc "The review queue page, /review."
+  use MedicaidClaimsCheckerWeb.ConnCase, async: true
+
+  import Phoenix.LiveViewTest
+
+  alias MedicaidClaimsChecker.{AccountsFixtures, Repo, Reviews}
+  alias MedicaidClaimsChecker.Claims.{Batch, EdiFile}
+
+  @report %{
+    "overallRisk" => "HighRisk",
+    "matchedRules" => 1,
+    "weightedScore" => 2,
+    "results" => [
+      %{"resultRuleName" => "suspicious_low_charge", "resultMatched" => true, "resultAction" => %{"tag" => "RequireReview'"}}
+    ]
+  }
+
+  defp claim(claim_id) do
+    batch =
+      Repo.insert!(%Batch{batch_id: Ecto.UUID.generate(), source: "manual_upload", file_count: 1, status: "completed"})
+
+    Repo.insert!(%EdiFile{
+      batch_id: batch.id,
+      filename: "r.json",
+      file_path: "ingest://x/r.json",
+      status: "evaluated",
+      json_output: %{"claim_id" => claim_id, "patient" => %{"last_name" => "SECRET"}},
+      evaluation_report: @report
+    })
+  end
+
+  defp open(user, path \\ ~p"/review") do
+    {:ok, view, _html} = live(log_in_user(build_conn(), user), path)
+    view
+  end
+
+  setup do
+    %{ba: AccountsFixtures.user_fixture(), ba2: AccountsFixtures.user_fixture()}
+  end
+
+  test "needs a login" do
+    assert {:error, {:redirect, %{to: "/users/log-in"}}} = live(build_conn(), ~p"/review")
+  end
+
+  test "lists claims with their rules and links to the claim page", %{ba: ba} do
+    file = claim("QUEUE01")
+    view = open(ba)
+
+    row = element(view, "#queue-claim-#{file.id}")
+    assert render(row) =~ "QUEUE01"
+    assert render(row) =~ "suspicious_low_charge"
+    assert render(row) =~ "No decision yet"
+    assert has_element?(view, ~s(#queue-claim-#{file.id} a[href="/claims/#{file.id}"]))
+    refute render(view) =~ "SECRET"
+  end
+
+  test "shows an empty message when nothing waits", %{ba: ba} do
+    view = open(ba)
+    assert has_element?(view, "#queue-empty")
+  end
+
+  test "a BA takes and releases a claim", %{ba: ba, ba2: ba2} do
+    file = claim("QUEUE02")
+    view = open(ba)
+
+    view |> element("#take-#{file.id}") |> render_click()
+    assert render(element(view, "#queue-claim-#{file.id}")) =~ "You"
+    assert has_element?(view, "#release-#{file.id}")
+    assert has_element?(view, "#queue-tab-mine", "1")
+
+    other = open(ba2)
+    refute has_element?(other, "#take-#{file.id}")
+    refute has_element?(other, "#release-#{file.id}")
+
+    view |> element("#release-#{file.id}") |> render_click()
+    assert has_element?(view, "#take-#{file.id}")
+  end
+
+  test "taking a claim someone just took shows why", %{ba: ba, ba2: ba2} do
+    file = claim("QUEUE03")
+    view = open(ba)
+    {:ok, _} = Reviews.assign(ba2, file.id)
+
+    view |> element("#take-#{file.id}") |> render_click()
+    assert has_element?(view, "#queue-error", "Another BA has already taken this claim.")
+  end
+
+  test "the tabs and status filter narrow the list", %{ba: ba} do
+    taken = claim("QUEUE04")
+    free = claim("QUEUE05")
+    {:ok, _} = Reviews.assign(ba, taken.id)
+
+    view = open(ba, ~p"/review?assigned=mine")
+    assert has_element?(view, "#queue-claim-#{taken.id}")
+    refute has_element?(view, "#queue-claim-#{free.id}")
+
+    view |> element("#queue-tab-unassigned") |> render_click()
+    assert_patch(view, ~p"/review?assigned=unassigned")
+    assert has_element?(view, "#queue-claim-#{free.id}")
+    refute has_element?(view, "#queue-claim-#{taken.id}")
+
+    view |> element("#queue-filter") |> render_change(%{state: "open"})
+    assert_patch(view, ~p"/review?assigned=unassigned&state=open")
+    assert has_element?(view, "#queue-empty")
+  end
+
+  test "the top bar links to the queue", %{ba: ba} do
+    {:ok, _view, html} = live(log_in_user(build_conn(), ba), ~p"/review")
+    assert html =~ ~s(id="review-queue-link")
+  end
+end

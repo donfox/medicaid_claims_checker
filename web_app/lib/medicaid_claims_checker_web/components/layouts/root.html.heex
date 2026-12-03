@@ -54,6 +54,9 @@
         <li id="current-user-name" title={@current_scope.user.email}>
           {MedicaidClaimsChecker.Accounts.User.full_name(@current_scope.user)}
         </li>
+        <li>
+          <.link id="review-queue-link" href={~p"/review"}>Review queue</.link>
+        </li>
         <%= if @current_scope.user.is_admin do %>
           <li>
             <.link href={~p"/admin"}>Admin</.link>

@@ -25,6 +25,7 @@ defmodule MedicaidClaimsCheckerWeb.Router do
       live("/", FetchSourceLive.Index, :index)
       live("/rules", RuleLive.Index, :index)
       live("/claims/:id", ClaimLive.Show, :show)
+      live("/review", ReviewLive.Index, :index)
     end
   end
 

@@ -1,0 +1,129 @@
+<div class="px-4 py-10 sm:px-6 sm:py-16 lg:px-8 xl:px-28">
+  <div class="mx-auto max-w-6xl space-y-6">
+    <div class="p-5 bg-white rounded-lg shadow-md">
+      <h1 class="text-3xl font-bold text-gray-900">Review queue</h1>
+      <p class="mt-1 text-sm text-gray-800">
+        Claims the rules flagged or could not assess, with no final decision yet, from every batch.
+        Take a claim to show other BAs you are working on it; decide on the claim page.
+      </p>
+      <p class="mt-2 text-xs text-gray-700">
+        Findings are advisory. Clean claims are not listed: they will be reviewed through the random audit sample once it is built.
+      </p>
+    </div>
+
+    <%= if @error do %>
+      <div id="queue-error" role="alert" class="p-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-800">{@error}</div>
+    <% end %>
+
+    <div class="p-5 bg-white rounded-lg shadow-md space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-4">
+        <nav id="queue-tabs" class="flex gap-2" aria-label="Assignment">
+          <%= for {key, label} <- [{"all", "All"}, {"mine", "Assigned to me"}, {"unassigned", "Unassigned"}] do %>
+            <.link
+              id={"queue-tab-#{key}"}
+              patch={queue_path(key, @state_filter)}
+              aria-current={if @assigned == key, do: "page"}
+              class={[
+                "px-3 py-1.5 text-sm font-medium rounded-md border",
+                if(@assigned == key,
+                  do: "bg-blue-700 border-blue-700 text-white",
+                  else: "bg-white border-gray-300 text-gray-900 hover:bg-gray-100"
+                )
+              ]}
+            >
+              {label} <span class="ml-1">{Map.fetch!(@counts, String.to_atom(key))}</span>
+            </.link>
+          <% end %>
+        </nav>
+
+        <form id="queue-filter" phx-change="filter" class="flex items-center gap-2 text-sm">
+          <label for="queue-state" class="text-gray-800">Review status</label>
+          <select id="queue-state" name="state" class="rounded-md border border-gray-300 py-1 pl-2 pr-8 text-sm text-gray-900">
+            <option value="">Any</option>
+            {Phoenix.HTML.Form.options_for_select(state_options(), @state_filter)}
+          </select>
+        </form>
+      </div>
+
+      <%= if @queue.entries == [] do %>
+        <p id="queue-empty" class="p-4 bg-gray-50 border border-gray-200 rounded-lg text-sm text-gray-800">
+          No claims match. Nothing is waiting for review here.
+        </p>
+      <% else %>
+        <div class="overflow-x-auto">
+          <table id="queue-table" class="min-w-full text-sm">
+            <thead>
+              <tr class="text-left text-gray-700 border-b border-gray-200">
+                <th class="py-2 pr-4 font-medium">Claim</th>
+                <th class="py-2 pr-4 font-medium">Received</th>
+                <th class="py-2 pr-4 font-medium">Risk</th>
+                <th class="py-2 pr-4 font-medium">Why</th>
+                <th class="py-2 pr-4 font-medium">Review status</th>
+                <th class="py-2 pr-4 font-medium">Assigned to</th>
+                <th class="py-2 font-medium"><span class="sr-only">Actions</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              <%= for e <- @queue.entries do %>
+                <tr id={"queue-claim-#{e.id}"} class="border-b border-gray-100 align-top">
+                  <td class="py-2 pr-4">
+                    <.link navigate={~p"/claims/#{e.id}"} class="font-medium text-blue-700 hover:underline">
+                      {e.claim_id || "Claim ##{e.id}"}
+                    </.link>
+                    <div class="text-xs text-gray-700">{e.batch}</div>
+                  </td>
+                  <td class="py-2 pr-4 text-gray-900 whitespace-nowrap">{format_time(e.received_at)}</td>
+                  <td class="py-2 pr-4">
+                    <span class={"px-2 py-0.5 text-xs font-semibold rounded-full whitespace-nowrap #{risk_class(e.findings.risk)}"}>
+                      {e.findings.risk}<%= if e.findings.matched_rules > 0 do %> · {e.findings.weighted_score}<% end %>
+                    </span>
+                  </td>
+                  <td class="py-2 pr-4 text-gray-900">
+                    <%= if e.reason == "not_assessed" do %>
+                      Not assessed by the rules engine
+                    <% else %>
+                      <ul>
+                        <%= for rule <- triggered_rules(e.findings) do %>
+                          <li class="font-mono text-xs">{rule}</li>
+                        <% end %>
+                      </ul>
+                    <% end %>
+                  </td>
+                  <td class="py-2 pr-4">
+                    <span class={"px-2 py-0.5 text-xs font-medium rounded #{state_class(e.state)}"}>{state_text(e, @current_user)}</span>
+                  </td>
+                  <td class="py-2 pr-4 text-gray-900">
+                    <%= cond do %>
+                      <% e.assignee == nil -> %>
+                        <span class="text-gray-700">—</span>
+                      <% e.assignee.id == @current_user.id -> %>
+                        <span class="font-medium">You</span>
+                      <% true -> %>
+                        <span title={e.assignee.email}>{User.full_name(e.assignee)}</span>
+                    <% end %>
+                  </td>
+                  <td class="py-2 text-right whitespace-nowrap">
+                    <%= cond do %>
+                      <% e.assignee == nil -> %>
+                        <button id={"take-#{e.id}"} phx-click="take" phx-value-id={e.id} class="px-3 py-1 text-xs font-medium rounded-md bg-blue-700 hover:bg-blue-800 text-white">Take</button>
+                      <% e.assignee.id == @current_user.id -> %>
+                        <button id={"release-#{e.id}"} phx-click="release" phx-value-id={e.id} class="px-3 py-1 text-xs font-medium rounded-md border border-gray-300 bg-white hover:bg-gray-100 text-gray-900">Release</button>
+                      <% true -> %>
+                    <% end %>
+                  </td>
+                </tr>
+              <% end %>
+            </tbody>
+          </table>
+        </div>
+        <p id="queue-count" class="text-xs text-gray-700">
+          <%= if @queue.total > length(@queue.entries) do %>
+            Showing the first {length(@queue.entries)} of {@queue.total} claims, highest risk and oldest first.
+          <% else %>
+            {@queue.total} {if @queue.total == 1, do: "claim", else: "claims"}, highest risk and oldest first.
+          <% end %>
+        </p>
+      <% end %>
+    </div>
+  </div>
+</div>

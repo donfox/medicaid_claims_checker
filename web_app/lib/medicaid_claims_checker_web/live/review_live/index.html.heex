@@ -138,6 +138,69 @@
       <% end %>
     </div>
 
+    <%!-- Random audit results: how much the rules miss (docs/CLAIM_REVIEW.md) --%>
+    <section id="audit-results" class="p-5 bg-white rounded-lg shadow-md space-y-3">
+      <div>
+        <h2 class="text-xl font-semibold text-gray-900">Random audit results</h2>
+        <p class="mt-1 text-sm text-gray-800">
+          Clean claims picked for the random audit sample, and what BAs decided about them. A picked claim decided
+          <em>Problem confirmed</em>, or referred for investigation and signed off, is a problem the rules missed.
+        </p>
+      </div>
+      <form id="audit-results-form" phx-submit="audit_report" class="flex flex-wrap items-end gap-3 text-sm">
+        <div>
+          <label for="audit-from" class="block text-gray-800">Picked from</label>
+          <input id="audit-from" type="date" name="from" value={@audit_from} required class="rounded-md border border-gray-300 px-2 py-1 text-gray-900" />
+        </div>
+        <div>
+          <label for="audit-to" class="block text-gray-800">To</label>
+          <input id="audit-to" type="date" name="to" value={@audit_to} required class="rounded-md border border-gray-300 px-2 py-1 text-gray-900" />
+        </div>
+        <button id="audit-results-submit" type="submit" class="px-4 py-1.5 text-sm font-medium rounded-md border border-gray-300 bg-white hover:bg-gray-100 text-gray-900">
+          Show
+        </button>
+      </form>
+
+      <%= if @audit_error do %>
+        <p id="audit-results-error" role="alert" class="text-sm text-red-700">{@audit_error}</p>
+      <% else %>
+        <% r = @audit_report %>
+        <dl id="audit-results-counts" class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-sm">
+          <div class="p-3 bg-gray-50 rounded-lg"><dt class="text-gray-700">Picked</dt><dd id="audit-picked" class="text-lg font-semibold text-gray-900">{r.picked}</dd></div>
+          <div class="p-3 bg-gray-50 rounded-lg"><dt class="text-gray-700">Still open</dt><dd id="audit-open" class="text-lg font-semibold text-gray-900">{r.open}</dd></div>
+          <div class="p-3 bg-gray-50 rounded-lg"><dt class="text-gray-700">Decided fine</dt><dd id="audit-fine" class="text-lg font-semibold text-gray-900">{r.fine}</dd></div>
+          <div class="p-3 bg-gray-50 rounded-lg"><dt class="text-gray-700">Missed by the rules</dt><dd id="audit-missed" class="text-lg font-semibold text-gray-900">{r.missed}</dd></div>
+        </dl>
+
+        <%= if r.decided == 0 do %>
+          <p id="audit-rate" class="text-sm text-gray-800">No picked claim in these dates has a final decision yet, so there is no miss rate.</p>
+        <% else %>
+          <% {low, high} = r.range %>
+          <p id="audit-rate" class="text-sm text-gray-900">
+            <span class="font-semibold">Miss rate: {percent(r.rate)}</span>
+            ({r.missed} of {r.decided} decided claims). The true rate is likely between {percent(low)} and {percent(high)}.
+          </p>
+          <%= if r.decided < MedicaidClaimsChecker.Reviews.AuditSampleReport.few_decided() do %>
+            <p id="audit-rate-rough" class="text-xs text-gray-700">Few claims are decided yet, so this is a rough estimate; it firms up as BAs decide more.</p>
+          <% end %>
+        <% end %>
+
+        <%= if r.misses != [] do %>
+          <h3 class="text-sm font-semibold text-gray-900">Claims the rules missed, newest first</h3>
+          <ul id="audit-misses" class="divide-y divide-gray-100 border-y border-gray-100 text-sm">
+            <%= for m <- r.misses do %>
+              <li id={"audit-miss-#{m.id}"} class="py-1.5 flex flex-wrap gap-x-3">
+                <.link navigate={~p"/claims/#{m.id}"} class="font-medium text-blue-700 hover:underline">{m.claim_id || "Claim ##{m.id}"}</.link>
+                <span class="text-gray-800">{Reviews.outcome_label(m.outcome)}</span>
+                <span class="text-gray-700">final on {format_time(m.decided_at)}</span>
+              </li>
+            <% end %>
+          </ul>
+          <p class="text-xs text-gray-700">Open each claim to see what the BA found; a new rule may catch claims like it.</p>
+        <% end %>
+      <% end %>
+    </section>
+
     <%!-- Decisions report: a CSV download, written to the audit log --%>
     <section id="decisions-export" class="p-5 bg-white rounded-lg shadow-md">
       <h2 class="text-xl font-semibold text-gray-900">Decisions report</h2>

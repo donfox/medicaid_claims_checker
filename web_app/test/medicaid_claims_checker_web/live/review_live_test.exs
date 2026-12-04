@@ -152,4 +152,42 @@ defmodule MedicaidClaimsCheckerWeb.ReviewLiveTest do
     view = open(ba, ~p"/review?reason=nonsense")
     assert has_element?(view, "#queue-claim-#{flagged.id}")
   end
+
+  describe "Random audit results" do
+    test "shows the counts and the claims the rules missed", %{ba: ba} do
+      today = DateTime.now!("America/New_York") |> DateTime.to_date()
+
+      file =
+        claim("MISS03")
+        |> Ecto.Changeset.change(
+          evaluation_report: %{"overallRisk" => "LowRisk", "matchedRules" => 0, "results" => []},
+          audit_sampled_at: DateTime.utc_now() |> DateTime.truncate(:second)
+        )
+        |> Repo.update!()
+
+      {:ok, _} =
+        Reviews.record_decision(ba, file, %{"outcome" => "problem_confirmed", "note" => "n", "based_on" => ""})
+
+      view = open(ba)
+      assert has_element?(view, "#audit-picked", "1")
+      assert has_element?(view, "#audit-missed", "1")
+      assert has_element?(view, "#audit-rate", "Miss rate: 100.0%")
+      assert has_element?(view, "#audit-rate-rough")
+      assert has_element?(view, ~s(#audit-miss-#{file.id} a[href="/claims/#{file.id}"]), "MISS03")
+
+      # An earlier range has nothing.
+      view
+      |> element("#audit-results-form")
+      |> render_submit(%{from: Date.to_iso8601(Date.add(today, -400)), to: Date.to_iso8601(Date.add(today, -300))})
+
+      assert has_element?(view, "#audit-picked", "0")
+      assert has_element?(view, "#audit-rate", "no miss rate")
+    end
+
+    test "a bad range shows what is wrong", %{ba: ba} do
+      view = open(ba)
+      view |> element("#audit-results-form") |> render_submit(%{from: "2026-12-04", to: "2026-12-01"})
+      assert has_element?(view, "#audit-results-error", "The From date is after the To date.")
+    end
+  end
 end

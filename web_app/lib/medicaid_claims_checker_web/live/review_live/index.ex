@@ -12,6 +12,7 @@ defmodule MedicaidClaimsCheckerWeb.ReviewLive.Index do
   use MedicaidClaimsCheckerWeb, :live_view
 
   alias MedicaidClaimsChecker.Reviews
+  alias MedicaidClaimsChecker.Reviews.{AuditSampleReport, DecisionsExport}
   alias MedicaidClaimsChecker.Accounts.User
 
   import MedicaidClaimsCheckerWeb.ClaimFormat, only: [format_time: 1, risk_class: 1]
@@ -32,7 +33,8 @@ defmodule MedicaidClaimsCheckerWeb.ReviewLive.Index do
      |> assign(:page_title, "Review queue")
      |> assign(:error, nil)
      |> assign(:export_from, Date.add(today, -30))
-     |> assign(:export_to, today)}
+     |> assign(:export_to, today)
+     |> load_audit_report(Date.add(today, -89), today)}
   end
 
   @impl true
@@ -50,6 +52,16 @@ defmodule MedicaidClaimsCheckerWeb.ReviewLive.Index do
   @impl true
   def handle_event("filter", params, socket) do
     {:noreply, push_patch(socket, to: queue_path(socket.assigns.assigned, params["state"], params["reason"]))}
+  end
+
+  def handle_event("audit_report", %{"from" => from, "to" => to}, socket) do
+    case DecisionsExport.parse_range(from, to) do
+      {:ok, from, to} ->
+        {:noreply, load_audit_report(socket, from, to)}
+
+      {:error, message} ->
+        {:noreply, assign(socket, audit_from: from, audit_to: to, audit_error: message)}
+    end
   end
 
   def handle_event("take", %{"id" => id}, socket) do
@@ -79,6 +91,17 @@ defmodule MedicaidClaimsCheckerWeb.ReviewLive.Index do
     |> assign(:queue, queue)
     |> assign(:counts, Reviews.queue_counts(user))
   end
+
+  defp load_audit_report(socket, from, to) do
+    assign(socket,
+      audit_from: from,
+      audit_to: to,
+      audit_error: nil,
+      audit_report: AuditSampleReport.summary(from, to)
+    )
+  end
+
+  defp percent(fraction), do: :erlang.float_to_binary(fraction * 100, decimals: 1) <> "%"
 
   defp queue_path(assigned, state, reason) do
     params = [{"assigned", assigned}, {"state", state}, {"reason", reason}] |> Enum.reject(fn {k, v} -> v in [nil, ""] or (k == "assigned" and v == "all") end)

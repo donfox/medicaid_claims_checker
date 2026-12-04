@@ -171,5 +171,16 @@ defmodule MedicaidClaimsCheckerWeb.ClaimLiveTest do
 
       assert view |> element("#open-claim-#{file.id}") |> render() =~ ~s(href="/claims/#{file.id}")
     end
+
+    test "Jobs History links each claim's name to its claim page, without expanding it", %{conn: conn} do
+      file = insert_claim()
+      {:ok, view, _html} = live(conn, ~p"/")
+
+      view |> element("button[aria-controls=batch-history-panel]") |> render_click()
+      render_click(view, "toggle_batch_detail", %{"id" => "#{file.batch_id}"})
+
+      assert has_element?(view, ~s(#claim-link-#{file.id}[href="/claims/#{file.id}"]), file.filename)
+      refute has_element?(view, "#open-claim-#{file.id}")
+    end
   end
 end

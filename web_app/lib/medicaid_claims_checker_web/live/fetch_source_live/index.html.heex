@@ -808,7 +808,15 @@
                               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
                             </svg>
                           </td>
-                          <td class="py-2 pr-4 font-medium text-gray-900 text-xs"><%= file.filename %></td>
+                          <td class="py-2 pr-4 font-medium text-xs">
+                            <%!-- Opens the claim page; the rest of the row expands the details. --%>
+                            <.link
+                              id={"claim-link-#{file.id}"}
+                              navigate={~p"/claims/#{file.id}"}
+                              title="Open claim page"
+                              class="text-blue-700 hover:underline"
+                            ><%= file.filename %></.link>
+                          </td>
                           <td class="py-2 pr-4">
                             <%= if file.not_assessed do %>
                               <span id={"not-assessed-#{file.id}"} class="px-2 py-0.5 text-xs font-semibold rounded-full bg-amber-100 text-amber-900">NOT ASSESSED</span>

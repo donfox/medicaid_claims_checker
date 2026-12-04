@@ -11,6 +11,7 @@ defmodule MedicaidClaimsChecker.Claims.Evaluator do
   alias MedicaidClaimsChecker.Claims
   alias MedicaidClaimsChecker.Claims.EngineClient
   alias MedicaidClaimsChecker.Claims.PayloadBuilder
+  alias MedicaidClaimsChecker.Reviews
 
   require Logger
 
@@ -43,7 +44,8 @@ defmodule MedicaidClaimsChecker.Claims.Evaluator do
        claim that failed the NPPES check gets that rejection added to its
        report afterwards
     4. Store each report in `evaluation_report` (the claim in `json_output`
-       is left untouched) and mark the file "evaluated"
+       is left untouched) and mark the file "evaluated"; a clean claim may
+       be picked for the random audit sample (`audit_sampled_at`)
     5. Mark batch completed (or failed)
 
   Returns {:ok, batch} | {:error, reason}.
@@ -117,12 +119,14 @@ defmodule MedicaidClaimsChecker.Claims.Evaluator do
           Claims.update_batch(batch, %{status: "failed"})
           broadcast_failed(batch, reason)
         else
+          audit_percent = Reviews.audit_sample_percent()
+
           [results, edi_files, provider_findings]
           |> Enum.zip()
           |> Enum.each(fn {result, edi_file, findings} ->
             Claims.update_edi_file_evaluation(
               edi_file,
-              evaluation_attrs(result, findings)
+              result |> evaluation_attrs(findings) |> maybe_pick_for_audit(audit_percent)
             )
           end)
 
@@ -304,6 +308,17 @@ defmodule MedicaidClaimsChecker.Claims.Evaluator do
       processed_at: DateTime.utc_now()
     }
   end
+
+  # The random audit sample (Reviews): a clean claim is picked with the
+  # Admin page's chance, so BAs also review some claims no rule flagged.
+  # Each claim is evaluated once, so it is drawn for once.
+  defp maybe_pick_for_audit(%{status: "evaluated", evaluation_report: report} = attrs, percent) do
+    if Reviews.clean_report?(report) and Reviews.pick_for_audit?(percent),
+      do: Map.put(attrs, :audit_sampled_at, DateTime.utc_now() |> DateTime.truncate(:second)),
+      else: attrs
+  end
+
+  defp maybe_pick_for_audit(attrs, _percent), do: attrs
 
   defp put_weighted_score(report) do
     Map.put(report, "weightedScore", compute_weighted_score(report["results"] || []))

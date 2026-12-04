@@ -1077,4 +1077,49 @@ defmodule MedicaidClaimsChecker.Claims.EvaluatorTest do
       assert file.evaluation_report["overallRisk"] == "LowRisk"
     end
   end
+
+  describe "evaluate_batch/1 and the random audit sample" do
+    defp flagged_result(index) do
+      %{
+        "claimIndex" => index,
+        "report" => %{
+          "overallRisk" => "HighRisk",
+          "matchedRules" => 1,
+          "totalRules" => 1,
+          "results" => [
+            %{"resultRuleName" => "test", "resultMatched" => true, "resultAction" => %{"tag" => "RequireReview'"}}
+          ]
+        }
+      }
+    end
+
+    setup do
+      create_rule!("test_rule", ~s|RULE test "Test" WHEN financial.claim_amount > 0 THEN REQUIRE_REVIEW "Review";|)
+      :ok
+    end
+
+    test "at 100% every clean claim is picked, never a flagged or not-assessed one", %{bypass: bypass} do
+      {:ok, _} = MedicaidClaimsChecker.Reviews.set_audit_sample_percent("100")
+      respond_with(bypass, [low_risk_result(0), flagged_result(1), @timeout_result |> Map.put("claimIndex", 2)])
+
+      batch = ingest_batch!([make_claim("clean.json", 100), make_claim("flagged.json", 100), make_claim("slow.json", 100)])
+      Evaluator.evaluate_batch(batch)
+
+      [clean, flagged, slow] = Claims.list_files_for_batch(batch.id)
+      assert %DateTime{} = clean.audit_sampled_at
+      assert flagged.audit_sampled_at == nil
+      assert slow.status == "not_assessed"
+      assert slow.audit_sampled_at == nil
+    end
+
+    test "at 0% no claim is picked", %{bypass: bypass} do
+      {:ok, _} = MedicaidClaimsChecker.Reviews.set_audit_sample_percent("0")
+      respond_with(bypass, [low_risk_result(0), low_risk_result(1)])
+
+      batch = ingest_batch!([make_claim("a.json", 100), make_claim("b.json", 100)])
+      Evaluator.evaluate_batch(batch)
+
+      assert Enum.all?(Claims.list_files_for_batch(batch.id), &(&1.audit_sampled_at == nil))
+    end
+  end
 end

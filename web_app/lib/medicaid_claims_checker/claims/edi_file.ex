@@ -15,6 +15,9 @@ defmodule MedicaidClaimsChecker.Claims.EdiFile do
     field :error_message, :string
     field :error_details, :map
     field :processed_at, :utc_datetime
+    # When the claim was picked for the random audit sample (set once, when
+    # it is evaluated and comes out clean); nil if never.
+    field :audit_sampled_at, :utc_datetime
 
     belongs_to :batch, MedicaidClaimsChecker.Claims.Batch
 
@@ -23,7 +26,7 @@ defmodule MedicaidClaimsChecker.Claims.EdiFile do
 
   def changeset(edi_file, attrs) do
     edi_file
-    |> cast(attrs, [:filename, :file_path, :json_output, :evaluation_report, :claim_fingerprint, :status, :error_message, :error_details, :processed_at, :batch_id])
+    |> cast(attrs, [:filename, :file_path, :json_output, :evaluation_report, :claim_fingerprint, :status, :error_message, :error_details, :processed_at, :audit_sampled_at, :batch_id])
     |> validate_required([:filename, :file_path, :status, :batch_id])
     # Processing state only. Whether a claim is fraudulent is an analyst's
     # decision, never a file status set by the engine. "not_assessed": the

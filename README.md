@@ -36,7 +36,7 @@ Each edition is a Git tag; `main` always holds the latest edition. To look at Ed
 Planned for Edition 2:
 
 - **Trained ML models:** ten models built in-house (in Python, as a separate scoring service) that score claims and providers, learning first from public Medicaid data and later from the app's own claims and BA decisions, each score with its model version and reasons, as evidence for the BA. Planned in five phases in [ML_PLAN.md](docs/ML_PLAN.md); none has started.
-- **BA review workflow:** a review queue, decisions recorded with the BA, reason and evidence, and a second BA's sign-off for a referral for investigation (built 2026-12-02/03, except a random audit sample of clean claims; see [CLAIM_REVIEW.md](docs/CLAIM_REVIEW.md)).
+- **BA review workflow:** a review queue, decisions recorded with the BA, reason and evidence, and a second BA's sign-off for a referral for investigation (built 2026-12-02/04, including a random audit sample of clean claims so BAs can see what the rules miss; see [CLAIM_REVIEW.md](docs/CLAIM_REVIEW.md)).
 - **Advisory AI assistant:** an API connection to a large language model (LLM) that summarises a claim's findings and drafts review notes for the BA. Its output will be labelled advisory; it will not be able to change a claim's status or record a decision, and it will be used only with synthetic data.
 
 ## Getting Started
@@ -73,7 +73,7 @@ Testing:
 
 Planning:
 
-- [Claim review](docs/CLAIM_REVIEW.md): how BAs review flagged claims (queue, claim page, decisions, sign-off, reports), the random audit sample still to build, and the logging and audit plan
+- [Claim review](docs/CLAIM_REVIEW.md): how BAs review flagged claims (queue, claim page, decisions, sign-off, reports), the random audit sample, and the logging and audit plan
 - [ML plan](docs/ML_PLAN.md): the proposed plan for the trained ML Models on the Business Rules page (data, training, scoring service), ahead of any LLM step; how the engine talks to an ML scorer today, and the open issues for the planned Python scoring service
 
 Formal statement:

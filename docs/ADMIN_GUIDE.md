@@ -48,6 +48,17 @@ timings, logs), for admins only. It opens in the same tab and has none of the
 app's navigation; use **← Back to Admin** at the end of its top menu to return.
 It does not exist in a production release.
 
+## Random audit sample
+
+**Claim review → Random audit sample** sets the share of clean claims (no
+rule triggered) sent to the review queue anyway, so BAs can see what the
+rules miss. Each clean claim gets one random draw when its batch is
+evaluated. The default is 1%; enter a percentage from 0 to 100 (up to two
+decimals) and press **Save**. 0% stops the sample; claims already picked stay
+in the queue until a BA decides on them. Each change is written to the Audit
+Log with the old and new values. See
+[CLAIM_REVIEW.md](CLAIM_REVIEW.md#random-audit-sample).
+
 ## The Users table
 
 Every account, oldest first, with its name, email, the date it joined, and

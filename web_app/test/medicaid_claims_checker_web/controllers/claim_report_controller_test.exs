@@ -157,4 +157,17 @@ defmodule MedicaidClaimsCheckerWeb.ClaimReportControllerTest do
 
     assert Repo.aggregate(from(e in Event, where: e.action == "claim.report_viewed"), :count) == 0
   end
+
+  test "says when a claim was picked for the random audit sample", %{ba: ba} do
+    file =
+      claim(%{
+        evaluation_report: %{"overallRisk" => "LowRisk", "matchedRules" => 0, "results" => []},
+        audit_sampled_at: ~U[2026-12-04 15:00:00Z]
+      })
+
+    html = html_response(get(log_in_user(build_conn(), ba), ~p"/claims/#{file.id}/report"), 200)
+    assert html =~ ~s(id="report-random-audit")
+    assert html =~ "No decision yet."
+    refute html =~ "No review needed"
+  end
 end

@@ -1,6 +1,6 @@
 # Claim review and audit
 
-Status: **built 2026-12-02/03**, except the random audit sample. This is a feature of the web app for business analysts (BAs) and does not depend on the ML work in [ML_PLAN.md](ML_PLAN.md), none of which has started. The two meet only later: the planned models will learn from the BA decisions recorded here.
+Status: **built 2026-12-02/04**, the random audit sample last (2026-12-04). This is a feature of the web app for business analysts (BAs) and does not depend on the ML work in [ML_PLAN.md](ML_PLAN.md), none of which has started. The two meet only later: the planned models will learn from the BA decisions recorded here.
 
 Edition 2's rule applies: **the system recommends, a BA decides.** Today the recommendation comes from the Default Rules and BA Rules.
 
@@ -13,11 +13,13 @@ All are owned by the web app (Ecto migrations). [DATABASE_ERD.md](DATABASE_ERD.m
 | `audit_events` | 2026-12-02 | Web app, on each recorded action | Audit Log panel on the Admin page | One row per action; see [Logging and audit](#logging-and-audit), item 1. Rows are added, never changed. |
 | `batches.uploaded_by_id` | 2026-12-02 | Web app, on a manual upload | Jobs History | Who uploaded a batch; empty for a scheduled fetch. |
 | `claim_reviews` | 2026-12-02 | Web app, when a BA decides or signs off | Claim page, review queue, reports; later, the planned ML models (training labels) | Claim, BA, outcome, agree or disagree per triggered rule, note, time, why the claim was reviewed (*flagged*, *not assessed* or *random audit*), the review a sign-off confirms, and a snapshot of the rule findings (and ML scores, once there are any) shown when deciding. Rows are added, never changed. |
+| `edi_files.audit_sampled_at` | 2026-12-04 | Web app, when a batch is evaluated | Review queue, claim page, claim report | When a clean claim was picked for the random audit sample; empty if never. |
+| `app_settings.audit_sample_percent` | 2026-12-04 | Admin page | Batch evaluation | The share of clean claims picked, in percent; empty means the default, 1%. |
 | `claim_assignments` | 2026-12-03 | Web app, when a BA takes or releases a claim in the review queue | Review queue | Which BA has a claim: one row per claim, deleted on release (the audit log keeps the history). |
 
 ## BA claim review
 
-Designed and accepted 2026-11-23, for Edition 2. Built 2026-12-02/03: the claim page, decisions (`claim_reviews`), the review queue and both reports. Still to come: the [random audit sample](#random-audit-sample-not-built). Business analysts (BAs) are the reviewers.
+Designed and accepted 2026-11-23, for Edition 2. Built 2026-12-02/04: the claim page, decisions (`claim_reviews`), the review queue, both reports and the [random audit sample](#random-audit-sample). Business analysts (BAs) are the reviewers.
 
 **Today** a BA can find claims waiting for review in the queue (built 2026-12-03), take one, and record a decision on its claim page (built 2026-12-02), print or save a claim report for one claim, and export the decisions across claims as CSV (both built 2026-12-03). Since 2026-12-02 each batch records who uploaded it (empty for a scheduled fetch), shown as "by <email>" in Jobs History.
 
@@ -26,9 +28,9 @@ Designed and accepted 2026-11-23, for Edition 2. Built 2026-12-02/03: the claim 
 | Piece | What it does |
 |---|---|
 | Claim page, `/claims/:id` | **Built 2026-12-02**, with its review history. Summary, diagnosis codes, service lines, findings and "show original". The member shows only as sex and age (90+ above 89) until revealed. The claim loads only over the live connection, so each view writes one audit row. Claims evaluated before October 2026 kept only their findings, and the page says so. |
-| Review queue, `/review` | **Built 2026-12-03** ("Review queue" in the top bar). Claims that are flagged or not assessed and have no final decision, across batches and unaffected by clearing Jobs History; highest risk first, then oldest. Tabs for all, assigned to me and unassigned, and a review-status filter. A BA takes a claim ("Take") and can give it back ("Release"); one BA per claim, kept in `claim_assignments`, and both written to the audit log. Shows no member details, so viewing it is not audited. The random audit sample is not built yet, so clean claims are not listed. |
+| Review queue, `/review` | **Built 2026-12-03** ("Review queue" in the top bar). Claims that are flagged or not assessed, or picked for the random audit sample, and have no final decision, across batches and unaffected by clearing Jobs History; highest risk first, then oldest. Tabs for all, assigned to me and unassigned, and a review-status filter. A BA takes a claim ("Take") and can give it back ("Release"); one BA per claim, kept in `claim_assignments`, and both written to the audit log. Shows no member details, so viewing it is not audited. A random-audit claim shows "Random audit: no rule triggered" and, being low risk, sorts after the flagged ones. |
 | Link from Jobs History | Each claim row in Jobs History on Claims Intake links to its claim page, so a flagged claim can be opened straight from its upload. The review itself happens on the claim page; Claims Intake stays the upload log. (Added 2026-11-29; built 2026-12-02 as an "Open claim page" button in the expanded claim.) |
-| Decision form | **Built 2026-12-02** on the claim page. Outcome, agree or disagree for each triggered rule, and a note (needed for *Needs more information*, *Refer for investigation* and a returned referral). Saved with the BA and time. A changed decision is a new row, so the history stays intact. A decision made over a review the BA hadn't seen is refused. For now only flagged and not-assessed claims can be reviewed; clean claims wait for the random audit sample. |
+| Decision form | **Built 2026-12-02** on the claim page. Outcome, agree or disagree for each triggered rule, and a note (needed for *Needs more information*, *Refer for investigation* and a returned referral). Saved with the BA and time. A changed decision is a new row, so the history stays intact. A decision made over a review the BA hadn't seen is refused. Flagged, not-assessed and random-audit claims can be reviewed; other clean claims cannot. A random-audit claim has no triggered rules, so only an outcome (and a note where needed) is asked for. |
 | Claim report, `/claims/:id/report` | **Built 2026-12-03**, opened from "Claim report" on the claim page. One claim, printable or saved as PDF from the browser: findings, review status and full history (BAs' notes as written), claim details, diagnosis codes and service lines. Member names, ID, date of birth and address are left out (sex and age only). Each one opened is written to the audit log, and the browser is told not to keep a copy. |
 | Decisions report | **Built 2026-12-03**: "Export decisions (CSV)" on the review queue page, for a date range (Eastern days, at most 366). One row per decision or sign-off: claim, BA, outcome, rule answers, note, the referral a sign-off confirms, and the risk and rules the BA saw. Times are UTC. Member names and IDs are left out; notes are included as written, with formula-like cells neutralized. Each export is written to the audit log with its range and row count. |
 
@@ -53,15 +55,21 @@ The last column is for the planned ML models ([ML_PLAN.md](ML_PLAN.md)), which w
 - Reports leave out member names and IDs.
 - CSV exports neutralize cells that a spreadsheet would run as a formula, because notes are free text.
 
-**Build order:** `audit_events` first (built 2026-12-02), because every piece above writes to it; then the uploader on `batches`, the claim page, and `claim_reviews` with the decision form (all built 2026-12-02); then the queue and both reports (built 2026-12-03).
+**Build order:** `audit_events` first (built 2026-12-02), because every piece above writes to it; then the uploader on `batches`, the claim page, and `claim_reviews` with the decision form (all built 2026-12-02); then the queue and both reports (built 2026-12-03); then the random audit sample (built 2026-12-04).
 
-## Random audit sample (not built)
+## Random audit sample
 
-BAs only see claims the rules flagged (or could not assess), so nobody can see what the rules miss. The random audit sample fixes this: a small random share (for example 1%) of claims nothing flagged also goes to the review queue, and each review of one is recorded in `claim_reviews` as *random audit*.
+**Built 2026-12-04.** Without it, BAs only see claims the rules flagged (or could not assess), so nobody can see what the rules miss. With it, a small random share of claims nothing flagged also goes to the review queue, and each review of one is recorded in `claim_reviews` as *random audit*.
+
+- **How a claim is picked:** when a batch is evaluated, each claim that comes out clean (no rule triggered) gets one random draw, with the chance set on the Admin page. A picked claim records when, in `edi_files.audit_sampled_at`. Each claim is evaluated once, so it is drawn for once. Claims evaluated before 2026-12-04 were never drawn for. Claims the engine could not assess are already in the queue, so they are not drawn for.
+- **The setting:** **Claim review → Random audit sample** on the Admin page, a percentage from 0 to 100 with up to two decimals; 1% until an admin changes it. 0% stops the sample; claims already picked stay in the queue. Each change is written to the audit log with the old and new values.
+- **Reviewing:** the claim appears in the queue as "Random audit: no rule triggered". Its claim page explains why it is there; the BA decides *Legitimate* if it is fine, or *Problem confirmed* (with a note saying what) if the rules missed something. The claim report says it was picked.
+- **Reading the results:** the decisions report has a reason column, so the share of random-audit reviews decided *Problem confirmed* estimates how many problem claims the rules miss.
+- Picking is not an action by a user, so it is not in the audit log; the claim's `audit_sampled_at` records it. Reviews of picked claims are recorded like any other, with reason *random_audit*.
+- **Not built:** a queue filter for random-audit claims only, and a report of the miss rate.
 
 - **Why now:** it estimates how many problem claims the Default Rules and BA Rules miss, and shows which kinds, so rules can be added or changed.
 - **Why later too:** once the ML models exist, these reviews give them labels that are not limited to what the rules already catch (see [Limits of the whole system](ML_PLAN.md#limits-of-the-whole-system)).
-- Until it is built, clean claims cannot be reviewed and are not listed in the queue.
 
 ## Logging and audit
 
@@ -86,7 +94,7 @@ App-wide work, not specific to claim review or ML (reviewed 2026-11-20). Items 1
 
 | # | Change | Where |
 |---|---|---|
-| 1 | **Built 2026-12-02.** An `audit_events` table: one row per action (user, action, target, details, browser address for HTTP requests, time). The database refuses changes and deletions, and a user with audit rows cannot be deleted. It records logins (and failed logins, without what was typed), logouts, registration, password and account changes, admin changes to users, registration, NPPES, LEIE and fetch sources, rule adds, edits, switches and removals, and uploads (batch and counts, never file names). Admins see the latest 50 in an Audit Log panel on the Admin page. Claim views, member-detail reveals and "show original" are recorded since the claim page (2026-12-02). BA decisions and sign-offs are recorded since `claim_reviews` (2026-12-02), without their notes; queue takes and releases, opened claim reports and decisions exports since 2026-12-03. Still to come: random-audit reviews, with the random audit sample. `Audit` in the web app lists every action. | Web app, new table |
+| 1 | **Built 2026-12-02.** An `audit_events` table: one row per action (user, action, target, details, browser address for HTTP requests, time). The database refuses changes and deletions, and a user with audit rows cannot be deleted. It records logins (and failed logins, without what was typed), logouts, registration, password and account changes, admin changes to users, registration, NPPES, LEIE and fetch sources, rule adds, edits, switches and removals, and uploads (batch and counts, never file names). Admins see the latest 50 in an Audit Log panel on the Admin page. Claim views, member-detail reveals and "show original" are recorded since the claim page (2026-12-02). BA decisions and sign-offs are recorded since `claim_reviews` (2026-12-02), without their notes; queue takes and releases, opened claim reports and decisions exports since 2026-12-03. Reviews of random-audit claims (2026-12-04) are recorded like other decisions, with their reason; changes to the sample's percentage are recorded too. `Audit` in the web app lists every action. | Web app, new table |
 | 2 | One log line per engine request: path, status, duration and claim count, never claim contents. The web app sends its request ID with each call, and the engine logs it. | Engine and web app |
 | 3 | **Done 2026-11-29.** Keep log history: rotate the previous run's logs into `logs/previous/` instead of overwriting them. | `scripts/start.sh` |
 | 4 | **Done 2026-11-29.** Keep the development debug level, and note in the README that `logs/` holds session tokens and claim IDs and must not be shared. | README |

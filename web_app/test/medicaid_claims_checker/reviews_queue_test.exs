@@ -208,4 +208,63 @@ defmodule MedicaidClaimsChecker.ReviewsQueueTest do
       assert actions == [{"claim.assigned", ba.id}, {"claim.released", ba.id}]
     end
   end
+
+  describe "random audit sample" do
+    @clean %{"overallRisk" => "LowRisk", "matchedRules" => 0, "results" => []}
+
+    test "a clean claim picked for the sample is listed as a random audit; an unpicked one is not", %{ba: ba} do
+      picked = claim(%{evaluation_report: @clean, audit_sampled_at: ~U[2026-12-04 12:00:00Z]})
+      _unpicked = claim(%{evaluation_report: @clean})
+
+      assert [entry] = Reviews.list_queue(ba).entries
+      assert entry.id == picked.id
+      assert entry.reason == "random_audit"
+      assert Reviews.review_reason(picked) == {:ok, "random_audit"}
+    end
+
+    test "a BA decides on it like any claim, with reason random_audit, and a final decision ends it", %{ba: ba} do
+      picked = claim(%{evaluation_report: @clean, audit_sampled_at: ~U[2026-12-04 12:00:00Z]})
+      {:ok, _} = Reviews.assign(ba, picked.id)
+
+      review = decide(ba, picked, "problem_confirmed", "Billed for a visit on a day the clinic was closed.")
+      assert review.reason == "random_audit"
+      assert review.rule_opinions == %{}
+      assert ids(ba) == []
+
+      [event] = Repo.all(from(e in Event, where: e.action == "claim.decision_recorded"))
+      assert event.details["reason"] == "random_audit"
+    end
+  end
+
+  describe "the sample's percentage" do
+    test "defaults to the configured percentage (0 in tests) until an admin sets one" do
+      assert Decimal.equal?(Reviews.audit_sample_percent(), 0)
+    end
+
+    test "is saved with two decimals, between 0 and 100" do
+      assert {:ok, percent} = Reviews.set_audit_sample_percent("2.5")
+      assert Decimal.equal?(percent, Decimal.new("2.5"))
+      assert Decimal.equal?(Reviews.audit_sample_percent(), Decimal.new("2.5"))
+
+      assert {:ok, rounded} = Reviews.set_audit_sample_percent("0.125")
+      assert Decimal.equal?(rounded, Decimal.new("0.13"))
+
+      for bad <- ["", "abc", "-1", "100.01"] do
+        assert {:error, "Enter a percentage between 0 and 100."} = Reviews.set_audit_sample_percent(bad)
+      end
+
+      assert Decimal.equal?(Reviews.audit_sample_percent(), Decimal.new("0.13"))
+    end
+
+    test "does not change registration" do
+      {:ok, _} = MedicaidClaimsChecker.Accounts.set_registration_open(true)
+      {:ok, _} = Reviews.set_audit_sample_percent("5")
+      assert MedicaidClaimsChecker.Accounts.registration_open?()
+    end
+
+    test "pick_for_audit? never picks at 0% and always at 100%" do
+      refute Enum.any?(1..200, fn _ -> Reviews.pick_for_audit?(Decimal.new(0)) end)
+      assert Enum.all?(1..200, fn _ -> Reviews.pick_for_audit?(Decimal.new(100)) end)
+    end
+  end
 end

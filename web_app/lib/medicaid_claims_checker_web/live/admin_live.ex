@@ -1,7 +1,7 @@
 defmodule MedicaidClaimsCheckerWeb.AdminLive do
   use MedicaidClaimsCheckerWeb, :live_view
 
-  alias MedicaidClaimsChecker.{Accounts, Audit}
+  alias MedicaidClaimsChecker.{Accounts, Audit, Reviews}
   alias MedicaidClaimsCheckerWeb.AdminLive.{AuditPanel, LeiePanel, NppesPanel}
 
   alias MedicaidClaimsCheckerWeb.UserAuth
@@ -16,6 +16,8 @@ defmodule MedicaidClaimsCheckerWeb.AdminLive do
     {:ok,
      socket
      |> assign(:registration_open, Accounts.registration_open?())
+     |> assign(:audit_sample_percent, Reviews.audit_sample_percent())
+     |> assign(:audit_sample_error, nil)
      |> assign(:users, Accounts.list_users())
      |> assign(:password_link, nil)
      |> assign(:dev_dashboard?, @dev_dashboard?)
@@ -69,6 +71,29 @@ defmodule MedicaidClaimsCheckerWeb.AdminLive do
       {:ok, _} = Accounts.set_registration_open(new_state)
       Audit.record(socket.assigns.current_user, "admin.registration_changed", details: %{"open" => new_state})
       {:noreply, assign(socket, :registration_open, new_state)}
+    else
+      _ -> {:noreply, put_flash(socket, :error, "Invalid request.")}
+    end
+  end
+
+  defp admin_action("set_audit_sample", %{"percent" => value}, socket) do
+    with :ok <- assert_admin(socket) do
+      old = socket.assigns.audit_sample_percent
+
+      case Reviews.set_audit_sample_percent(String.trim(value)) do
+        {:ok, new} ->
+          Audit.record(socket.assigns.current_user, "admin.audit_sample_changed",
+            details: %{"from_percent" => Decimal.to_string(old), "to_percent" => Decimal.to_string(new)}
+          )
+
+          {:noreply,
+           socket
+           |> assign(audit_sample_percent: new, audit_sample_error: nil)
+           |> put_flash(:info, "Random audit sample set to #{percent_text(new)}.")}
+
+        {:error, message} ->
+          {:noreply, assign(socket, :audit_sample_error, message)}
+      end
     else
       _ -> {:noreply, put_flash(socket, :error, "Invalid request.")}
     end
@@ -233,6 +258,43 @@ defmodule MedicaidClaimsCheckerWeb.AdminLive do
           leie_form_error={@leie_form_error}
         />
 
+        <%!-- Claim review: the random audit sample (docs/CLAIM_REVIEW.md) --%>
+        <div>
+          <h2 class="text-lg font-semibold mb-3">Claim review</h2>
+          <div id="audit-sample" class="rounded border p-4 space-y-3">
+            <div>
+              <p class="font-semibold">Random audit sample</p>
+              <p class="text-sm text-gray-600">
+                Each clean claim (no rule triggered) has this chance of being sent to the
+                review queue as a random audit when its batch is evaluated, so BAs can see
+                what the rules miss. Now
+                <span id="audit-sample-current" class="font-semibold">{percent_text(@audit_sample_percent)}</span>.
+                0% stops the sample; claims already picked stay in the queue.
+              </p>
+            </div>
+            <form id="audit-sample-form" phx-submit="set_audit_sample" class="flex flex-wrap items-end gap-3">
+              <div>
+                <label for="audit-sample-percent" class="block text-sm text-gray-800">Percent of clean claims</label>
+                <input
+                  id="audit-sample-percent"
+                  type="number"
+                  name="percent"
+                  min="0"
+                  max="100"
+                  step="0.01"
+                  required
+                  value={Decimal.to_string(@audit_sample_percent)}
+                  class="input input-bordered w-32"
+                />
+              </div>
+              <button type="submit" class="btn btn-soft">Save</button>
+            </form>
+            <p :if={@audit_sample_error} id="audit-sample-error" role="alert" class="text-sm text-red-700">
+              {@audit_sample_error}
+            </p>
+          </div>
+        </div>
+
         <%!-- Users: who may join (registration), then every account --%>
         <div>
           <h2 class="text-lg font-semibold mb-3">Users</h2>
@@ -334,4 +396,6 @@ defmodule MedicaidClaimsCheckerWeb.AdminLive do
     </div>
     """
   end
+
+  defp percent_text(%Decimal{} = percent), do: "#{percent |> Decimal.normalize() |> Decimal.to_string(:normal)}%"
 end

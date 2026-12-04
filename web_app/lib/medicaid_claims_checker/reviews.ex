@@ -22,9 +22,11 @@ defmodule MedicaidClaimsChecker.Reviews do
   snapshot of the findings the BA saw. Each decision and sign-off is
   written to the audit log (without its note, which may mention a member).
 
-  For now only claims the rules engine flagged or could not assess can be
-  reviewed. Clean claims will be reviewable through the random audit
-  sample once it is built (docs/CLAIM_REVIEW.md, "Random audit sample").
+  Claims the rules engine flagged or could not assess can be reviewed, and
+  so can clean claims picked for the **random audit sample**: when a batch
+  is evaluated, each clean claim is picked with the chance set on the Admin
+  page (`audit_sample_percent/0`, 1% by default), so BAs can see what the
+  rules miss (docs/CLAIM_REVIEW.md, "Random audit sample").
 
   The **review queue** (`list_queue/2`) is every reviewable claim without a
   final decision, across all batches. A BA can take a claim from it
@@ -34,6 +36,7 @@ defmodule MedicaidClaimsChecker.Reviews do
   import Ecto.Query
 
   alias MedicaidClaimsChecker.{Audit, Repo}
+  alias MedicaidClaimsChecker.Accounts.AppSettings
   alias MedicaidClaimsChecker.Claims.{EdiFile, Findings}
   alias MedicaidClaimsChecker.Reviews.{Assignment, Review}
 
@@ -72,15 +75,18 @@ defmodule MedicaidClaimsChecker.Reviews do
 
   @doc """
   Why a claim would be reviewed: `{:ok, "flagged"}` when a rule was
-  triggered, `{:ok, "not_assessed"}` when the engine could not check it, or
-  `:not_reviewable` (clean, or not evaluated yet).
+  triggered, `{:ok, "not_assessed"}` when the engine could not check it,
+  `{:ok, "random_audit"}` for a clean claim picked for the random audit
+  sample, or `:not_reviewable` (clean and not picked, or not evaluated yet).
   """
   def review_reason(%EdiFile{status: "not_assessed"}), do: {:ok, "not_assessed"}
 
   def review_reason(%EdiFile{status: "evaluated"} = file) do
-    if Findings.from_report(file.evaluation_report, file.status).matched_rules > 0,
-      do: {:ok, "flagged"},
-      else: :not_reviewable
+    cond do
+      not clean_report?(file.evaluation_report) -> {:ok, "flagged"}
+      file.audit_sampled_at != nil -> {:ok, "random_audit"}
+      true -> :not_reviewable
+    end
   end
 
   def review_reason(_), do: :not_reviewable
@@ -210,6 +216,66 @@ defmodule MedicaidClaimsChecker.Reviews do
     |> audit(user)
   end
 
+  ## Random audit sample
+
+  @default_audit_sample_percent Decimal.new(1)
+
+  @doc """
+  Whether an evaluated claim's report is clean: no rule was triggered. Only
+  clean claims can be picked for the random audit sample.
+  """
+  def clean_report?(report), do: Findings.from_report(report, "evaluated").matched_rules == 0
+
+  @doc """
+  The share of clean claims picked for the random audit sample, in percent
+  (a Decimal, 0 to 100): the Admin page's setting, or the default when no
+  admin has set one (1%; 0 in the test environment, config/test.exs).
+  """
+  def audit_sample_percent do
+    case Repo.get(AppSettings, "singleton") do
+      %AppSettings{audit_sample_percent: %Decimal{} = percent} -> percent
+      _ -> default_audit_sample_percent()
+    end
+  end
+
+  @doc "The percentage used until an admin sets one."
+  def default_audit_sample_percent do
+    case Application.get_env(:medicaid_claims_checker, :audit_sample_default_percent) do
+      nil -> @default_audit_sample_percent
+      percent -> Decimal.new(to_string(percent))
+    end
+  end
+
+  @doc """
+  Sets the random audit sample's percentage (0 to 100, at most two
+  decimals; 0 stops the sample). Claims already picked stay picked.
+
+  Returns `{:ok, percent}` or `{:error, message}`.
+  """
+  def set_audit_sample_percent(value) do
+    settings = Repo.get(AppSettings, "singleton") || %AppSettings{key: "singleton"}
+
+    settings
+    |> AppSettings.audit_sample_changeset(%{audit_sample_percent: value})
+    |> Repo.insert_or_update()
+    |> case do
+      {:ok, saved} ->
+        {:ok, saved.audit_sample_percent}
+
+      # Empty, not a number, or out of range: the one thing to fix is the same.
+      {:error, %Ecto.Changeset{}} ->
+        {:error, "Enter a percentage between 0 and 100."}
+    end
+  end
+
+  @doc """
+  Whether to pick one clean claim for the sample, at `percent` (from
+  `audit_sample_percent/0`): a fresh random draw each call.
+  """
+  def pick_for_audit?(%Decimal{} = percent) do
+    Decimal.compare(percent, 0) == :gt and :rand.uniform() * 100 < Decimal.to_float(percent)
+  end
+
   ## Review queue
 
   @queue_states ~w(none open awaiting_sign_off returned)
@@ -222,8 +288,8 @@ defmodule MedicaidClaimsChecker.Reviews do
   def assignment_filters, do: @assignment_filters
 
   @doc """
-  The review queue: claims the rules flagged or could not assess whose
-  review is not final, across all batches, highest risk first and then
+  The review queue: claims the rules flagged or could not assess, and clean
+  claims picked for the random audit sample, whose review is not final, across all batches, highest risk first and then
   oldest first. It reads nothing that names a member: only the claim's ID
   is taken from the stored claim.
 
@@ -296,7 +362,9 @@ defmodule MedicaidClaimsChecker.Reviews do
       # Reviewable: the same test as review_reason/1.
       where:
         f.status == "not_assessed" or
-          (f.status == "evaluated" and coalesce(fragment("(?->>'matchedRules')::int", f.evaluation_report), 0) > 0),
+          (f.status == "evaluated" and
+             (coalesce(fragment("(?->>'matchedRules')::int", f.evaluation_report), 0) > 0 or
+                not is_nil(f.audit_sampled_at))),
       # Not final: the same test as status/1.
       where:
         is_nil(d.id) or d.outcome == "needs_more_info" or
@@ -330,13 +398,18 @@ defmodule MedicaidClaimsChecker.Reviews do
         {"refer_for_investigation", nil} -> :awaiting_sign_off
       end
 
+    findings = Findings.from_report(row.evaluation_report, row.status)
+
+    reason =
+      cond do
+        row.status == "not_assessed" -> "not_assessed"
+        findings.matched_rules > 0 -> "flagged"
+        true -> "random_audit"
+      end
+
     row
     |> Map.take([:id, :claim_id, :status, :received_at, :batch, :decision_user_id, :assignee])
-    |> Map.merge(%{
-      reason: if(row.status == "not_assessed", do: "not_assessed", else: "flagged"),
-      findings: Findings.from_report(row.evaluation_report, row.status),
-      state: state
-    })
+    |> Map.merge(%{reason: reason, findings: findings, state: state})
   end
 
   @doc """

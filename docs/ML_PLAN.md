@@ -303,7 +303,7 @@ Python reads `nppes_providers` straight from Postgres for peer groups, so nothin
 
 - On each claim, the ML finding appears as a recommendation: band, score, top reasons, model version. A claim the model could not assess is shown as such.
 - The BA's decision on a claim is stored in `claim_reviews` (built earlier, see [decision 4](#decisions-on-the-database)) with the model version that scored it. Final decisions become training labels for future retraining.
-- The random audit sample, part of claim review ([CLAIM_REVIEW.md](CLAIM_REVIEW.md#random-audit-sample-not-built)), is running, so the model's misses can be measured too.
+- The random audit sample, part of claim review ([CLAIM_REVIEW.md](CLAIM_REVIEW.md#random-audit-sample)), is running, so the model's misses can be measured too.
 - BillingPatternAnomalyModel moves from *Not connected* to *Active* in the catalogue.
 
 **Done when:** you have tried it in the app with test data.
@@ -331,7 +331,7 @@ The Default Rules, BA Rules and ML Models together do not catch every anomalous 
 
 - **Beyond claims data.** Services never provided but billed at normal codes and volumes, medical necessity, kickbacks, and stolen provider identities can look normal on a claim. They need investigators, member contact or medical-records audits (see [Out of scope](#out-of-scope)).
 - **Data the app lacks.** Eligibility, death records, state enrollment, pharmacy claims and patient-level history; see *Future data sources* under [Data](#data).
-- **Misses can't be seen directly.** Every label from BA decisions comes from claims that were already flagged, so models trained only on them learn to catch what the rules already catch. A **random audit sample** fixes this: BAs also review a small random share (for example 1%) of claims nothing flagged. That estimates the miss rate and gives unbiased labels, which matters most for AnalystOutcomeModel and RuleEffectivenessModel. Each such review is recorded in `claim_reviews` as *random audit*; the sample is part of claim review ([CLAIM_REVIEW.md](CLAIM_REVIEW.md#random-audit-sample-not-built)) and also measures what the rules miss.
+- **Misses can't be seen directly.** Every label from BA decisions comes from claims that were already flagged, so models trained only on them learn to catch what the rules already catch. A **random audit sample** fixes this: BAs also review a small random share (for example 1%) of claims nothing flagged. That estimates the miss rate and gives unbiased labels, which matters most for AnalystOutcomeModel and RuleEffectivenessModel. Each such review is recorded in `claim_reviews` as *random audit*; the sample is part of claim review ([CLAIM_REVIEW.md](CLAIM_REVIEW.md#random-audit-sample)) and also measures what the rules miss.
 
 ## Where things live
 

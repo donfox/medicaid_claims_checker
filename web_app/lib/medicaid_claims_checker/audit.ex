@@ -15,8 +15,10 @@ defmodule MedicaidClaimsChecker.Audit do
   a user's change.
 
   Claim views, member-detail reveals, BA decisions and sign-offs are
-  recorded by the claim page. Later work adds report exports (see "BA
-  claim review" in docs/CLAIM_REVIEW.md).
+  recorded by the claim page; queue takes and releases, claim reports and
+  decisions exports by their pages (see "BA claim review" in
+  docs/CLAIM_REVIEW.md). Picking a claim for the random audit sample is
+  not an action by a user: the claim's `audit_sampled_at` records it.
   """
 
   import Ecto.Query
@@ -43,6 +45,7 @@ defmodule MedicaidClaimsChecker.Audit do
     "admin.user_active_changed" => "Activated or deactivated a user",
     "admin.user_admin_changed" => "Granted or removed admin rights",
     "admin.password_link_created" => "Created a password link",
+    "admin.audit_sample_changed" => "Changed the random audit sample",
     # Admin: reference data
     "nppes.refresh_started" => "Started an NPPES refresh",
     "nppes.refresh_cancelled" => "Cancelled an NPPES refresh",

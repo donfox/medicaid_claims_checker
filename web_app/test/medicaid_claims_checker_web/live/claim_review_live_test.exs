@@ -156,4 +156,26 @@ defmodule MedicaidClaimsCheckerWeb.ClaimReviewLiveTest do
     view = open(ba, file)
     assert has_element?(view, ~s(#claim-report-link[href="/claims/#{file.id}/report"][target="_blank"]))
   end
+
+  describe "random audit sample" do
+    @clean %{"overallRisk" => "LowRisk", "matchedRules" => 0, "results" => []}
+
+    test "a picked clean claim says so and takes a decision", %{ba: ba} do
+      file = claim(@clean) |> Ecto.Changeset.change(audit_sampled_at: ~U[2026-12-04 15:00:00Z]) |> Repo.update!()
+      view = open(ba, file)
+
+      assert has_element?(view, "#random-audit-note", "Random audit.")
+      refute has_element?(view, "#review-not-needed")
+
+      decide(view, %{outcome: "legitimate", note: ""})
+      assert has_element?(view, "#review-status", "Final: Legitimate")
+      assert [%{reason: "random_audit"}] = Reviews.list_for_claim(file.id)
+    end
+
+    test "an unpicked clean claim needs no review", %{ba: ba} do
+      view = open(ba, claim(@clean))
+      assert has_element?(view, "#review-not-needed", "not picked for the random audit sample")
+      refute has_element?(view, "#random-audit-note")
+    end
+  end
 end

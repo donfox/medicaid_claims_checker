@@ -105,6 +105,13 @@
           <div>
             <h2 class="text-xl font-semibold text-gray-900">Review</h2>
             <p id="review-status" class="mt-1 text-sm text-gray-900">{review_status_text(@review_status)}</p>
+            <%= if @review_reason == {:ok, "random_audit"} do %>
+              <p id="random-audit-note" class="mt-2 p-3 bg-sky-50 border border-sky-200 rounded-lg text-sm text-sky-900">
+                <span class="font-semibold">Random audit.</span>
+                No rule was triggered. This claim was picked at random on {format_time(@file.audit_sampled_at)} so a BA checks whether the rules missed a problem.
+                Decide <em>Legitimate</em> if it is fine, or <em>Problem confirmed</em> if the rules missed something, and say what in the note.
+              </p>
+            <% end %>
           </div>
 
           <%= if @review_errors != [] do %>
@@ -121,7 +128,7 @@
                 <%= if @file.status == "translated" do %>
                   This claim has not been evaluated, so there is nothing to review yet.
                 <% else %>
-                  No rule was triggered, so this claim does not need a review. Clean claims will be reviewed through the random audit sample once it is built.
+                  No rule was triggered and this claim was not picked for the random audit sample, so it does not need a review.
                 <% end %>
               </p>
 

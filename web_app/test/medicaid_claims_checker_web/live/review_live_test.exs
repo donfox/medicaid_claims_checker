@@ -109,4 +109,17 @@ defmodule MedicaidClaimsCheckerWeb.ReviewLiveTest do
     {:ok, _view, html} = live(log_in_user(build_conn(), ba), ~p"/review")
     assert html =~ ~s(id="review-queue-link")
   end
+
+  test "a claim picked for the random audit sample is listed as one", %{ba: ba} do
+    file =
+      claim("AUDIT01")
+      |> Ecto.Changeset.change(
+        evaluation_report: %{"overallRisk" => "LowRisk", "matchedRules" => 0, "results" => []},
+        audit_sampled_at: ~U[2026-12-04 15:00:00Z]
+      )
+      |> Repo.update!()
+
+    view = open(ba)
+    assert has_element?(view, "#random-audit-#{file.id}", "Random audit: no rule triggered")
+  end
 end

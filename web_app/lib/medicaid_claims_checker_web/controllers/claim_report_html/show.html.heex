@@ -68,6 +68,9 @@
         <% else %>
           {review_status_text(@review_status)}
         <% end %>
+        <%= if @review_reason == {:ok, "random_audit"} do %>
+          <span id="report-random-audit">Picked for the random audit sample (no rule was triggered) on {format_time(@file.audit_sampled_at)}.</span>
+        <% end %>
       </p>
       <%= if @reviews != [] do %>
         <h3 class="mt-3 text-sm font-semibold text-gray-900">Review history, newest first</h3>

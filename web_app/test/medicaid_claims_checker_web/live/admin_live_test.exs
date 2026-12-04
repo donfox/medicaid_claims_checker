@@ -195,4 +195,30 @@ defmodule MedicaidClaimsCheckerWeb.AdminLiveTest do
       assert has_element?(view, "#registration", "nobody can create an account")
     end
   end
+
+  describe "Random audit sample" do
+    test "shows the percentage, saves a new one and records it in the audit log", %{conn: conn, admin: admin} do
+      {:ok, view, _html} = live(conn, ~p"/admin")
+      assert has_element?(view, "#audit-sample-current", "0%")
+
+      view |> element("#audit-sample-form") |> render_submit(%{percent: "2.5"})
+
+      assert has_element?(view, "#audit-sample-current", "2.5%")
+      assert Decimal.equal?(MedicaidClaimsChecker.Reviews.audit_sample_percent(), Decimal.new("2.5"))
+      refute has_element?(view, "#audit-sample-error")
+
+      [event] = MedicaidClaimsChecker.Audit.list_recent(action: "admin.audit_sample_changed")
+      assert event.user_id == admin.id
+      assert event.details == %{"from_percent" => "0", "to_percent" => "2.50"}
+    end
+
+    test "refuses a percentage out of range and keeps the old one", %{conn: conn} do
+      {:ok, view, _html} = live(conn, ~p"/admin")
+      view |> element("#audit-sample-form") |> render_submit(%{percent: "150"})
+
+      assert has_element?(view, "#audit-sample-error", "Enter a percentage between 0 and 100.")
+      assert has_element?(view, "#audit-sample-current", "0%")
+      assert MedicaidClaimsChecker.Audit.list_recent(action: "admin.audit_sample_changed") == []
+    end
+  end
 end

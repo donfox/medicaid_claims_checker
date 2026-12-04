@@ -40,6 +40,7 @@ erDiagram
         text error_message "nullable"
         jsonb error_details "nullable"
         utc_datetime processed_at "nullable"
+        utc_datetime audit_sampled_at "nullable, partial index"
         utc_datetime inserted_at
         utc_datetime updated_at
     }
@@ -217,6 +218,7 @@ erDiagram
     app_settings {
         string key PK "NOT NULL"
         boolean registration_open "NOT NULL, default false"
+        decimal audit_sample_percent "nullable, 0 to 100"
         utc_datetime inserted_at
         utc_datetime updated_at
     }
@@ -317,7 +319,9 @@ are listed with status `Not connected` and never run. ML Models have none.
   batch's evaluation failed), `evaluated` or `not_assessed` (the engine could
   not check the claim, e.g. a timeout; `error_message` says why and
   `error_details.reason` holds the engine's code). The column's database
-  default, `pending`, is never used.
+  default, `pending`, is never used. `audit_sampled_at` is when a clean
+  claim was picked for the random audit sample (see
+  [CLAIM_REVIEW.md](CLAIM_REVIEW.md#random-audit-sample)); empty if never.
 - **`submitted_files`**: every file a batch was built from, keyed by the
   SHA-256 of its bytes (unique), so a file already received is refused.
   Files and claims in a failed batch don't count: such a file can be
@@ -371,8 +375,10 @@ are listed with status `Not connected` and never run. ML Models have none.
   (14 days); `password_setup` tokens back one-time password links (3 days).
   `sent_to` records the user's email when the token was made, so a token stops
   working if the email changes.
-- **`app_settings`**: app-wide switches, today only whether registration is
-  open. A new database starts closed (migration 20261119120000).
+- **`app_settings`**: app-wide settings, one row (`key` = `singleton`):
+  whether registration is open (a new database starts closed, migration
+  20261119120000), and `audit_sample_percent`, the random audit sample's
+  percentage (empty until an admin sets one: 1% is used then).
 
 ### Claim review and audit
 

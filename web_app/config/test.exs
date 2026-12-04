@@ -16,6 +16,10 @@ config :logger, level: :warning
 # Retry a rate-limited (429) engine call at once instead of after Retry-After.
 config :medicaid_claims_checker, :engine_rate_limit_wait_ms, 0
 
+# No random audit sample unless a test sets a percentage: a random pick would
+# make other tests' queues unpredictable (MedicaidClaimsChecker.Reviews).
+config :medicaid_claims_checker, :audit_sample_default_percent, 0
+
 config :medicaid_claims_checker, MedicaidClaimsChecker.Vault,
   ciphers: [
     default:

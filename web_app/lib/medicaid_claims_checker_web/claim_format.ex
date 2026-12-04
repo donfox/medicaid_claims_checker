@@ -37,6 +37,12 @@ defmodule MedicaidClaimsCheckerWeb.ClaimFormat do
   def review_status_text(%{state: :returned, sign_off: s}),
     do: "Open: the referral was returned by #{who_when(s)}. A new decision is needed."
 
+  def review_status_text(%{state: :reopen_requested, reopen: r, final: f}),
+    do: "#{review_status_text(f)} #{reviewer(r)} asked to reopen it on #{format_time(r.inserted_at)}; waiting for a second BA."
+
+  def review_status_text(%{state: :reopened, reopen_sign_off: a}),
+    do: "Reopened: approved by #{who_when(a)}. A new decision is needed."
+
   def review_status_text(%{state: :final, decision: d, sign_off: s}),
     do: "Final: referred for investigation by #{who_when(d)}, signed off by #{who_when(s)}."
 

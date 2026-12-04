@@ -242,10 +242,10 @@ erDiagram
         bigint id PK
         bigint edi_file_id FK "NOT NULL, no delete action"
         bigint user_id FK "NOT NULL, no delete action"
-        string kind "NOT NULL: decision|sign_off"
+        string kind "NOT NULL: decision|sign_off|reopen|reopen_sign_off"
         string outcome "NOT NULL, see notes"
         string reason "NOT NULL: flagged|not_assessed|random_audit"
-        bigint confirms_review_id FK "nullable, unique, sign-offs only"
+        bigint confirms_review_id FK "nullable; unique for sign_off and reopen_sign_off"
         jsonb rule_opinions "NOT NULL, default {}"
         text note "nullable"
         jsonb snapshot "NOT NULL, default {}"
@@ -388,7 +388,12 @@ are listed with status `Not connected` and never run. ML Models have none.
   `problem_confirmed`, `legitimate`, `needs_more_info` or
   `refer_for_investigation`; a `sign_off` has `signed_off` or `returned` and
   names the referral in `confirms_review_id` (at most one sign-off per
-  referral). `rule_opinions` maps each triggered rule to agree or disagree;
+  referral). A `reopen` (outcome `reopen_requested`) asks to reopen a final
+  review and names the row that made it final; a `reopen_sign_off`
+  (`reopen_approved` or `reopen_refused`) answers it and names the request
+  (at most one answer per request; a final review can be asked about again
+  after a refusal). See
+  [CLAIM_REVIEW.md](CLAIM_REVIEW.md#reopening-a-final-review). `rule_opinions` maps each triggered rule to agree or disagree;
   `snapshot` holds the findings the BA saw. `note` is free text and may
   mention a member.
 - **`claim_assignments`**: which BA has taken a claim from the review queue,

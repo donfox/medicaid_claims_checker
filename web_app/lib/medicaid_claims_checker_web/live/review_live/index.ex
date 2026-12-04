@@ -21,7 +21,9 @@ defmodule MedicaidClaimsCheckerWeb.ReviewLive.Index do
     "none" => "No decision yet",
     "open" => "Needs more information",
     "awaiting_sign_off" => "Awaiting sign-off",
-    "returned" => "Referral returned"
+    "returned" => "Referral returned",
+    "reopen_requested" => "Reopening requested",
+    "reopened" => "Reopened"
   }
 
   @impl true
@@ -117,12 +119,17 @@ defmodule MedicaidClaimsCheckerWeb.ReviewLive.Index do
   defp state_text(%{state: :awaiting_sign_off, decision_user_id: id}, %User{id: id}),
     do: "Awaiting sign-off (your referral: another BA signs off)"
 
+  defp state_text(%{state: :reopen_requested, reopen_user_id: id}, %User{id: id}),
+    do: "Reopening requested (yours: another BA answers)"
+
   defp state_text(entry, _user), do: @state_labels[to_string(entry.state)]
 
   defp state_class(:none), do: "bg-gray-100 text-gray-800"
   defp state_class(:open), do: "bg-blue-100 text-blue-900"
   defp state_class(:awaiting_sign_off), do: "bg-amber-100 text-amber-900"
   defp state_class(:returned), do: "bg-purple-100 text-purple-900"
+  defp state_class(:reopen_requested), do: "bg-amber-100 text-amber-900"
+  defp state_class(:reopened), do: "bg-blue-100 text-blue-900"
 
   defp triggered_rules(findings), do: findings.matched_results |> Enum.map(& &1.rule) |> Enum.uniq()
 end

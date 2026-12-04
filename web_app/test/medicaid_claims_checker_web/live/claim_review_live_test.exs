@@ -180,4 +180,30 @@ defmodule MedicaidClaimsCheckerWeb.ClaimReviewLiveTest do
       refute has_element?(view, "#random-audit-note")
     end
   end
+
+  describe "reopening a final review" do
+    test "one BA asks, a second approves, and the decision form comes back", %{ba: ba, ba2: ba2} do
+      file = claim()
+      view = open(ba, file)
+
+      decide(view, %{outcome: "legitimate", rule_opinions: %{"suspicious_low_charge" => "disagree"}, note: ""})
+      assert has_element?(view, "#reopen-form")
+
+      view |> element("#reopen-form") |> render_submit(%{reopen: %{note: ""}})
+      assert has_element?(view, "#review-errors", "Add a note saying why")
+
+      view |> element("#reopen-form") |> render_submit(%{reopen: %{note: "Charge was later disputed."}})
+      assert has_element?(view, "#review-own-reopen")
+      refute has_element?(view, "#reopen-answer-form")
+      assert has_element?(view, "#review-history", "Reopening requested")
+
+      view2 = open(ba2, file)
+      assert has_element?(view2, "#reopen-answer-form", "Charge was later disputed.")
+      view2 |> element("#reopen-answer-form") |> render_submit(%{reopen_answer: %{result: "reopen_approved", note: ""}})
+
+      assert has_element?(view2, "#review-status", "Reopened")
+      assert has_element?(view2, "#review-form")
+      refute has_element?(view2, "#reopen-form")
+    end
+  end
 end

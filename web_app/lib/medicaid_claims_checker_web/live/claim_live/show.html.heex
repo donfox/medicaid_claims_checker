@@ -134,8 +134,38 @@
 
             <% @review_status.state == :final -> %>
               <p id="review-final" class="text-sm text-gray-800">
-                This review is final, so it cannot be changed here.
+                This review is final, so it cannot be changed directly. If it needs changing, ask to reopen it: a second BA must approve.
               </p>
+              <.form for={@reopen_form} id="reopen-form" phx-submit="request_reopen" class="p-4 bg-gray-50 border border-gray-200 rounded-lg space-y-3">
+                <h3 class="text-sm font-semibold text-gray-900">Ask to reopen this review</h3>
+                <label class="block text-sm text-gray-900" for="reopen-note">
+                  Why should it be reopened? <span class="text-gray-700">(needed)</span>
+                </label>
+                <textarea id="reopen-note" name="reopen[note]" rows="3" maxlength="5000" class="w-full rounded-md border border-gray-300 p-2 text-sm text-gray-900">{@reopen_form[:note].value}</textarea>
+                <button id="reopen-request" type="submit" class="px-4 py-2 text-sm font-medium rounded-md border border-gray-300 bg-white hover:bg-gray-100 text-gray-900">Ask to reopen</button>
+              </.form>
+
+            <% @review_status.state == :reopen_requested and @review_status.reopen.user_id == @current_user.id -> %>
+              <p id="review-own-reopen" class="text-sm text-amber-900">You asked to reopen this review. Another BA must approve or refuse it.</p>
+
+            <% @review_status.state == :reopen_requested -> %>
+              <% request = @review_status.reopen %>
+              <.form for={@reopen_answer_form} id="reopen-answer-form" phx-submit="answer_reopen" class="p-4 bg-amber-50 border border-amber-200 rounded-lg space-y-3">
+                <h3 class="text-sm font-semibold text-amber-900">Approve or refuse reopening this review</h3>
+                <p class="text-sm text-amber-900">
+                  {reviewer(request)} asked to reopen this final review. If approved, the claim goes back to the review queue for a new decision.
+                </p>
+                <blockquote class="pl-3 border-l-4 border-amber-300 text-sm text-gray-900 whitespace-pre-line">{request.note}</blockquote>
+                <input type="hidden" name="reopen_answer[reopen_id]" value={request.id} />
+                <label class="block text-sm text-gray-900" for="reopen-answer-note">
+                  Note <span class="text-gray-700">(needed to refuse)</span>
+                </label>
+                <textarea id="reopen-answer-note" name="reopen_answer[note]" rows="3" maxlength="5000" class="w-full rounded-md border border-gray-300 p-2 text-sm text-gray-900">{@reopen_answer_form[:note].value}</textarea>
+                <div class="flex gap-2">
+                  <button id="reopen-approve" type="submit" name="reopen_answer[result]" value="reopen_approved" class="px-4 py-2 text-sm font-medium rounded-md bg-blue-700 hover:bg-blue-800 text-white">Approve reopening</button>
+                  <button id="reopen-refuse" type="submit" name="reopen_answer[result]" value="reopen_refused" class="px-4 py-2 text-sm font-medium rounded-md border border-gray-300 bg-white hover:bg-gray-100 text-gray-900">Refuse</button>
+                </div>
+              </.form>
 
             <% @review_status.state == :awaiting_sign_off and @review_status.decision.user_id != @current_user.id -> %>
               <% referral = @review_status.decision %>

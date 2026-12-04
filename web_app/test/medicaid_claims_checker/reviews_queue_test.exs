@@ -286,4 +286,34 @@ defmodule MedicaidClaimsChecker.ReviewsQueueTest do
       assert Reviews.list_queue(ba, reason: "random_audit").total == 1
     end
   end
+
+  describe "reopening in the queue" do
+    test "a requested reopening is listed for a second BA; approved, it stays until a new decision",
+         %{ba: ba, ba2: ba2} do
+      file = claim(%{})
+      decide(ba, file, "legitimate")
+      assert ids(ba) == []
+
+      {:ok, request} = Reviews.request_reopen(ba, file, %{"note" => "why", "based_on" => to_string(List.first(Reviews.list_for_claim(file.id)).id)})
+      assert [entry] = Reviews.list_queue(ba2).entries
+      assert entry.state == :reopen_requested
+      assert entry.reopen_user_id == ba.id
+      assert ids(ba2, state: "reopen_requested") == [file.id]
+
+      {:ok, _} = Reviews.record_reopen_sign_off(ba2, file, %{"reopen_id" => "#{request.id}", "result" => "reopen_approved"})
+      assert [%{state: :reopened}] = Reviews.list_queue(ba).entries
+      assert ids(ba, state: "reopened") == [file.id]
+
+      decide(ba, file, "problem_confirmed")
+      assert ids(ba) == []
+    end
+
+    test "a refused reopening leaves the claim out of the queue", %{ba: ba, ba2: ba2} do
+      file = claim(%{})
+      decide(ba, file, "legitimate")
+      {:ok, request} = Reviews.request_reopen(ba, file, %{"note" => "why", "based_on" => to_string(List.first(Reviews.list_for_claim(file.id)).id)})
+      {:ok, _} = Reviews.record_reopen_sign_off(ba2, file, %{"reopen_id" => "#{request.id}", "result" => "reopen_refused", "note" => "stands"})
+      assert ids(ba) == []
+    end
+  end
 end

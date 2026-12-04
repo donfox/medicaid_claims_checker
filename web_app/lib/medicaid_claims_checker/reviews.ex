@@ -14,7 +14,10 @@ defmodule MedicaidClaimsChecker.Reviews do
   | refer_for_investigation | only once a second BA signs off |
 
   A final review cannot be changed: no new decision is accepted, so one BA
-  cannot undo a referral a second BA signed off.
+  cannot undo a referral a second BA signed off. To change it, a BA asks to
+  **reopen** it, with a note (`request_reopen/3`), and a second BA approves
+  or refuses (`record_reopen_sign_off/3`). Once approved, the claim is open
+  again and takes a new decision; a refusal leaves the review final.
 
   A **sign-off** confirms or returns a referral. The BA who made the referral
   cannot sign it off, and each referral takes one sign-off. A returned
@@ -49,7 +52,10 @@ defmodule MedicaidClaimsChecker.Reviews do
     "needs_more_info" => "Needs more information",
     "refer_for_investigation" => "Refer for investigation",
     "signed_off" => "Referral signed off",
-    "returned" => "Referral returned"
+    "returned" => "Referral returned",
+    "reopen_requested" => "Reopening requested",
+    "reopen_approved" => "Reopening approved",
+    "reopen_refused" => "Reopening refused"
   }
 
   @reason_labels %{
@@ -58,7 +64,7 @@ defmodule MedicaidClaimsChecker.Reviews do
     "random_audit" => "Random audit"
   }
 
-  @needs_note ~w(needs_more_info refer_for_investigation returned)
+  @needs_note ~w(needs_more_info refer_for_investigation returned reopen_requested reopen_refused)
 
   def outcome_label(outcome), do: Map.get(@outcome_labels, outcome, outcome)
   def reason_label(reason), do: Map.get(@reason_labels, reason, reason)
@@ -102,8 +108,40 @@ defmodule MedicaidClaimsChecker.Reviews do
     * `%{state: :awaiting_sign_off, decision: d}` - a referral nobody has signed off
     * `%{state: :returned, decision: d, sign_off: s}` - a referral sent back
     * `%{state: :final, decision: d}` (and `sign_off: s` for a referral)
+    * `%{state: :reopen_requested, decision: d, reopen: r, final: f}` - a BA
+      asked to reopen the final review `f`; a second BA has not answered
+    * `%{state: :reopened, decision: d, reopen: r, reopen_sign_off: a, final: f}` -
+      reopening approved; a new decision is needed
   """
   def status(reviews) do
+    case decision_status(reviews) do
+      %{state: :final, decision: d} = final -> reopen_status(reviews, d, final)
+      other -> other
+    end
+  end
+
+  # A reopen request counts only if it is newer than the newest decision: a
+  # decision recorded after an approved reopening closes it.
+  defp reopen_status(reviews, decision, final) do
+    case Enum.find(reviews, &(&1.kind == "reopen" and &1.id > decision.id)) do
+      nil ->
+        final
+
+      reopen ->
+        case Enum.find(reviews, &(&1.kind == "reopen_sign_off" and &1.confirms_review_id == reopen.id)) do
+          nil ->
+            %{state: :reopen_requested, decision: decision, reopen: reopen, final: final}
+
+          %{outcome: "reopen_approved"} = a ->
+            %{state: :reopened, decision: decision, reopen: reopen, reopen_sign_off: a, final: final}
+
+          %{outcome: "reopen_refused"} ->
+            final
+        end
+    end
+  end
+
+  defp decision_status(reviews) do
     case Enum.find(reviews, &(&1.kind == "decision")) do
       nil ->
         %{state: :none}
@@ -148,7 +186,11 @@ defmodule MedicaidClaimsChecker.Reviews do
         |> check(match?({:ok, _}, review_reason(file)), "This claim does not need a review.")
         # A final review stands: otherwise one BA could undo a referral a
         # second BA signed off.
-        |> check(status(reviews).state != :final, "This claim's review is final, so it cannot be changed.")
+        |> check(status(reviews).state != :final, "This claim's review is final. Ask to reopen it to change it.")
+        |> check(
+          status(reviews).state != :reopen_requested,
+          "A request to reopen this review is waiting for a second BA."
+        )
         |> check(outcome in Review.decision_outcomes(), "Choose an outcome.")
         |> check(
           Enum.all?(triggered, &(opinions[&1] in ["agree", "disagree"])),
@@ -222,6 +264,88 @@ defmodule MedicaidClaimsChecker.Reviews do
     |> audit(user)
   end
 
+  @doc """
+  `user` asks to reopen `file`'s final review. `params`: "note" (why;
+  required) and "based_on" (the newest review the BA saw, as for a
+  decision). The review stays final until a second BA approves.
+
+  Returns `{:ok, review}` or `{:error, [message]}`.
+  """
+  def request_reopen(user, %EdiFile{} = file, params) do
+    file
+    |> in_claim_lock(fn file, reviews ->
+      note = clean_note(params["note"])
+      status = status(reviews)
+
+      errors =
+        []
+        |> check(status.state == :final, "Only a final review can be reopened. #{stale_message()}")
+        |> check(note != nil, "Add a note saying why the review should be reopened.")
+        |> check(based_on_newest?(params["based_on"], reviews), stale_message())
+
+      with [] <- errors do
+        final_row = Map.get(status, :sign_off) || status.decision
+
+        insert("claim.reopen_requested", %{
+          edi_file_id: file.id,
+          user_id: user.id,
+          kind: "reopen",
+          outcome: "reopen_requested",
+          reason: status.decision.reason,
+          confirms_review_id: final_row.id,
+          note: note,
+          snapshot: snapshot(Findings.from_report(file.evaluation_report, file.status))
+        })
+      end
+    end)
+    |> audit(user)
+  end
+
+  @doc """
+  `user` answers the request to reopen `file`'s review: `params["reopen_id"]`
+  names the request, `params["result"]` is "reopen_approved" or
+  "reopen_refused" (which needs a "note"). The BA who asked cannot answer.
+
+  Returns `{:ok, review}` or `{:error, [message]}`.
+  """
+  def record_reopen_sign_off(user, %EdiFile{} = file, params) do
+    file
+    |> in_claim_lock(fn file, reviews ->
+      result = params["result"]
+      note = clean_note(params["note"])
+      status = status(reviews)
+
+      request =
+        case status do
+          %{state: :reopen_requested, reopen: r} -> if to_string(r.id) == to_string(params["reopen_id"]), do: r
+          _ -> nil
+        end
+
+      errors =
+        []
+        |> check(request != nil, "There is no request to reopen waiting for an answer. #{stale_message()}")
+        |> check(request == nil or request.user_id != user.id, "Another BA must answer your request to reopen.")
+        |> check(result in Review.reopen_sign_off_outcomes(), "Choose approve or refuse.")
+        |> check(note != nil or not needs_note?(result), "Add a note saying why reopening is refused.")
+
+      with [] <- errors do
+        action = if result == "reopen_approved", do: "claim.reopen_approved", else: "claim.reopen_refused"
+
+        insert(action, %{
+          edi_file_id: file.id,
+          user_id: user.id,
+          kind: "reopen_sign_off",
+          outcome: result,
+          reason: request.reason,
+          confirms_review_id: request.id,
+          note: note,
+          snapshot: snapshot(Findings.from_report(file.evaluation_report, file.status))
+        })
+      end
+    end)
+    |> audit(user)
+  end
+
   ## Random audit sample
 
   @default_audit_sample_percent Decimal.new(1)
@@ -284,7 +408,7 @@ defmodule MedicaidClaimsChecker.Reviews do
 
   ## Review queue
 
-  @queue_states ~w(none open awaiting_sign_off returned)
+  @queue_states ~w(none open awaiting_sign_off returned reopen_requested reopened)
   @queue_reasons ~w(flagged not_assessed random_audit)
   @assignment_filters ~w(all mine unassigned)
 
@@ -327,7 +451,7 @@ defmodule MedicaidClaimsChecker.Reviews do
         asc: f.id
       )
       |> limit(^(opts[:limit] || 200))
-      |> select([f, b, d, s, a, u], %{
+      |> select([f, b, d, s, a, u, ro, ra], %{
         id: f.id,
         claim_id: fragment("?->>'claim_id'", f.json_output),
         status: f.status,
@@ -337,6 +461,9 @@ defmodule MedicaidClaimsChecker.Reviews do
         decision_outcome: d.outcome,
         decision_user_id: d.user_id,
         sign_off_outcome: s.outcome,
+        reopen_id: ro.id,
+        reopen_user_id: ro.user_id,
+        reopen_answer: ra.outcome,
         assignee: u
       })
       |> Repo.all()
@@ -361,6 +488,14 @@ defmodule MedicaidClaimsChecker.Reviews do
         select: %{id: r.id, edi_file_id: r.edi_file_id, outcome: r.outcome, user_id: r.user_id}
       )
 
+    newest_reopens =
+      from(r in Review,
+        where: r.kind == "reopen",
+        distinct: r.edi_file_id,
+        order_by: [asc: r.edi_file_id, desc: r.id],
+        select: %{id: r.id, edi_file_id: r.edi_file_id, user_id: r.user_id}
+      )
+
     from(f in EdiFile,
       join: b in assoc(f, :batch),
       left_join: d in subquery(newest_decisions),
@@ -370,16 +505,23 @@ defmodule MedicaidClaimsChecker.Reviews do
       left_join: a in Assignment,
       on: a.edi_file_id == f.id,
       left_join: u in assoc(a, :user),
+      # A reopen request newer than the newest decision, and its answer.
+      left_join: ro in subquery(newest_reopens),
+      on: ro.edi_file_id == f.id and ro.id > d.id,
+      left_join: ra in Review,
+      on: ra.kind == "reopen_sign_off" and ra.confirms_review_id == ro.id,
       # Reviewable: the same test as review_reason/1.
       where:
         f.status == "not_assessed" or
           (f.status == "evaluated" and
              (coalesce(fragment("(?->>'matchedRules')::int", f.evaluation_report), 0) > 0 or
                 not is_nil(f.audit_sampled_at))),
-      # Not final: the same test as status/1.
+      # Not final: the same test as status/1. A reopen request waiting for
+      # an answer is listed, so a second BA sees it.
       where:
         is_nil(d.id) or d.outcome == "needs_more_info" or
-          (d.outcome == "refer_for_investigation" and (is_nil(s.id) or s.outcome == "returned"))
+          (d.outcome == "refer_for_investigation" and (is_nil(s.id) or s.outcome == "returned")) or
+          (not is_nil(ro.id) and (is_nil(ra.id) or ra.outcome == "reopen_approved"))
     )
     |> filter_assigned(assigned, user)
     |> filter_state(state)
@@ -389,6 +531,12 @@ defmodule MedicaidClaimsChecker.Reviews do
   defp filter_assigned(query, "mine", user), do: where(query, [f, b, d, s, a], a.user_id == ^user.id)
   defp filter_assigned(query, "unassigned", _user), do: where(query, [f, b, d, s, a], is_nil(a.id))
   defp filter_assigned(query, _all, _user), do: query
+
+  defp filter_state(query, "reopen_requested"),
+    do: where(query, [f, b, d, s, a, u, ro, ra], not is_nil(ro.id) and is_nil(ra.id))
+
+  defp filter_state(query, "reopened"),
+    do: where(query, [f, b, d, s, a, u, ro, ra], ra.outcome == "reopen_approved")
 
   defp filter_state(query, "none"), do: where(query, [f, b, d], is_nil(d.id))
   defp filter_state(query, "open"), do: where(query, [f, b, d], d.outcome == "needs_more_info")
@@ -420,11 +568,13 @@ defmodule MedicaidClaimsChecker.Reviews do
 
   defp queue_entry(row) do
     state =
-      case {row.decision_outcome, row.sign_off_outcome} do
-        {nil, _} -> :none
-        {"needs_more_info", _} -> :open
-        {"refer_for_investigation", "returned"} -> :returned
-        {"refer_for_investigation", nil} -> :awaiting_sign_off
+      case {row.reopen_id, row.reopen_answer, row.decision_outcome, row.sign_off_outcome} do
+        {id, nil, _, _} when id != nil -> :reopen_requested
+        {id, "reopen_approved", _, _} when id != nil -> :reopened
+        {_, _, nil, _} -> :none
+        {_, _, "needs_more_info", _} -> :open
+        {_, _, "refer_for_investigation", "returned"} -> :returned
+        {_, _, "refer_for_investigation", nil} -> :awaiting_sign_off
       end
 
     findings = Findings.from_report(row.evaluation_report, row.status)
@@ -437,7 +587,7 @@ defmodule MedicaidClaimsChecker.Reviews do
       end
 
     row
-    |> Map.take([:id, :claim_id, :status, :received_at, :batch, :decision_user_id, :assignee])
+    |> Map.take([:id, :claim_id, :status, :received_at, :batch, :decision_user_id, :reopen_user_id, :assignee])
     |> Map.merge(%{reason: reason, findings: findings, state: state})
   end
 
@@ -519,10 +669,17 @@ defmodule MedicaidClaimsChecker.Reviews do
   defp audit({:ok, {review, action}}, user) do
     details = %{"review_id" => review.id, "outcome" => review.outcome, "reason" => review.reason}
 
-    details =
-      if review.confirms_review_id,
-        do: Map.put(details, "referral_id", review.confirms_review_id),
-        else: details
+    # What the row answers: a referral (sign-off), the final review a reopen
+    # request is about, or the request (its approval or refusal).
+    key =
+      case review.kind do
+        "sign_off" -> "referral_id"
+        "reopen" -> "final_review_id"
+        "reopen_sign_off" -> "reopen_id"
+        _ -> nil
+      end
+
+    details = if key, do: Map.put(details, key, review.confirms_review_id), else: details
 
     Audit.record(user, action, target: {"claim", review.edi_file_id}, details: details)
     {:ok, review}
@@ -532,7 +689,7 @@ defmodule MedicaidClaimsChecker.Reviews do
 
   defp changeset_messages(changeset) do
     Enum.map(changeset.errors, fn
-      {:confirms_review_id, {msg, _}} -> "This referral #{msg}. #{stale_message()}"
+      {:confirms_review_id, {msg, _}} -> "This #{msg}. #{stale_message()}"
       {field, {msg, _}} -> "#{field |> to_string() |> String.replace("_", " ") |> String.capitalize()} #{msg}."
     end)
   end

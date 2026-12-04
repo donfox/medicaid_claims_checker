@@ -84,6 +84,8 @@ defmodule MedicaidClaimsCheckerWeb.ClaimLive.Show do
     socket
     |> assign(:review_form, to_form(%{"outcome" => "", "note" => "", "rule_opinions" => %{}}, as: :review))
     |> assign(:sign_off_form, to_form(%{"note" => ""}, as: :sign_off))
+    |> assign(:reopen_form, to_form(%{"note" => ""}, as: :reopen))
+    |> assign(:reopen_answer_form, to_form(%{"note" => ""}, as: :reopen_answer))
   end
 
   @impl true
@@ -143,6 +145,46 @@ defmodule MedicaidClaimsCheckerWeb.ClaimLive.Show do
          socket
          |> assign(:review_errors, errors)
          |> assign(:sign_off_form, to_form(params, as: :sign_off))
+         |> assign_reviews()}
+    end
+  end
+
+  def handle_event("request_reopen", %{"reopen" => params}, %{assigns: %{state: :loaded}} = socket) do
+    params = Map.put(params, "based_on", socket.assigns.newest_review_id)
+
+    case Reviews.request_reopen(socket.assigns.current_user, socket.assigns.file, params) do
+      {:ok, _review} ->
+        {:noreply,
+         socket
+         |> assign(:review_errors, [])
+         |> assign_reviews()
+         |> reset_review_forms()
+         |> put_flash(:info, "Request to reopen recorded. A second BA must approve it.")}
+
+      {:error, errors} ->
+        {:noreply,
+         socket
+         |> assign(:review_errors, errors)
+         |> assign(:reopen_form, to_form(params, as: :reopen))
+         |> assign_reviews()}
+    end
+  end
+
+  def handle_event("answer_reopen", %{"reopen_answer" => params}, %{assigns: %{state: :loaded}} = socket) do
+    case Reviews.record_reopen_sign_off(socket.assigns.current_user, socket.assigns.file, params) do
+      {:ok, review} ->
+        {:noreply,
+         socket
+         |> assign(:review_errors, [])
+         |> assign_reviews()
+         |> reset_review_forms()
+         |> put_flash(:info, "#{Reviews.outcome_label(review.outcome)}.")}
+
+      {:error, errors} ->
+        {:noreply,
+         socket
+         |> assign(:review_errors, errors)
+         |> assign(:reopen_answer_form, to_form(params, as: :reopen_answer))
          |> assign_reviews()}
     end
   end

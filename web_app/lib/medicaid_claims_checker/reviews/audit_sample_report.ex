@@ -6,8 +6,9 @@ defmodule MedicaidClaimsChecker.Reviews.AuditSampleReport do
 
   A picked claim counts as **missed by the rules** when its final review is
   *Problem confirmed*, or a referral for investigation a second BA signed
-  off. It counts as **fine** when the final review is *Legitimate*. Any
-  other claim is **still open** and is left out of the rate.
+  off. It counts as **fine** when the final review is *Legitimate*. A
+  request to reopen does not change that until it is approved; a reopened
+  claim, like any other, is **still open** and left out of the rate.
 
   The rate comes with a 95% range (the Wilson score interval), because a
   1% sample gives few decided claims and a plain percentage would look
@@ -82,9 +83,13 @@ defmodule MedicaidClaimsChecker.Reviews.AuditSampleReport do
        do: :missed
 
   defp classify(%{state: :final}), do: :fine
+  # The final review stands until a second BA approves reopening it.
+  defp classify(%{state: :reopen_requested, final: final}), do: classify(final)
   defp classify(_open), do: :open
 
   defp miss_entry(claim, status) do
+    # With a reopen request waiting, the final review it is about.
+    status = Map.get(status, :final, status)
     final = Map.get(status, :sign_off) || status.decision
 
     %{

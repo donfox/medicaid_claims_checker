@@ -159,7 +159,7 @@ defmodule MedicaidClaimsChecker.ReviewsTest do
       {:ok, _} = decide(ba, file, %{"outcome" => "legitimate"})
 
       for user <- [ba, ba2] do
-        assert {:error, ["This claim's review is final, so it cannot be changed."]} =
+        assert {:error, ["This claim's review is final. Ask to reopen it to change it."]} =
                  decide(user, file, %{"outcome" => "problem_confirmed"})
       end
 
@@ -229,7 +229,7 @@ defmodule MedicaidClaimsChecker.ReviewsTest do
       }
 
       assert {:error, changeset} = %Review{} |> Review.changeset(attrs) |> Repo.insert()
-      assert {"has already been signed off or returned", _} = changeset.errors[:confirms_review_id]
+      assert {"has already been answered", _} = changeset.errors[:confirms_review_id]
     end
 
     test "returning needs a note and reopens the claim", %{ba: ba, ba2: ba2, claim: file, referral: referral} do
@@ -269,5 +269,96 @@ defmodule MedicaidClaimsChecker.ReviewsTest do
     file = claim()
     {:ok, review} = decide(ba, file, %{"outcome" => "legitimate"})
     assert_raise Postgrex.Error, ~r/cannot be changed or deleted/, fn -> Repo.delete(review) end
+  end
+
+  describe "reopening a final review" do
+    setup %{ba: ba} do
+      file = claim()
+      {:ok, final} = decide(ba, file, %{"outcome" => "legitimate"})
+      %{claim: file, final: final}
+    end
+
+    defp ask(user, file, note \\ "Provider later found billing for services not given."),
+      do: Reviews.request_reopen(user, file, %{"note" => note, "based_on" => newest(file)})
+
+    defp answer(user, file, request, result, note \\ nil),
+      do: Reviews.record_reopen_sign_off(user, file, %{"reopen_id" => "#{request.id}", "result" => result, "note" => note})
+
+    test "a request needs a note, and leaves the review final until a second BA answers",
+         %{ba: ba, claim: file, final: final} do
+      assert {:error, [message]} = ask(ba, file, " ")
+      assert message =~ "Add a note"
+
+      assert {:ok, request} = ask(ba, file)
+      assert request.kind == "reopen"
+      assert request.confirms_review_id == final.id
+      assert request.reason == "flagged"
+      assert %{state: :reopen_requested, final: %{state: :final}} = status(file)
+
+      # Still no new decision, and no second request while one waits.
+      assert {:error, [msg]} = decide(ba, file, %{"outcome" => "problem_confirmed"})
+      assert msg =~ "waiting for a second BA"
+      assert {:error, [msg]} = ask(ba, file)
+      assert msg =~ "Only a final review"
+    end
+
+    test "the BA who asked cannot answer; a second BA approves, and a new decision closes it",
+         %{ba: ba, ba2: ba2, claim: file} do
+      {:ok, request} = ask(ba, file)
+
+      assert {:error, ["Another BA must answer your request to reopen."]} = answer(ba, file, request, "reopen_approved")
+
+      assert {:ok, approval} = answer(ba2, file, request, "reopen_approved")
+      assert approval.kind == "reopen_sign_off"
+      assert approval.confirms_review_id == request.id
+      assert %{state: :reopened} = status(file)
+
+      # Only one answer per request.
+      third = AccountsFixtures.user_fixture()
+      assert {:error, [msg]} = answer(third, file, request, "reopen_refused", "no")
+      assert msg =~ "no request to reopen"
+
+      assert {:ok, _} = decide(ba, file, %{"outcome" => "problem_confirmed"})
+      assert %{state: :final, decision: %{outcome: "problem_confirmed"}} = status(file)
+
+      actions =
+        Repo.all(from(e in Event, where: e.action in ["claim.reopen_requested", "claim.reopen_approved"], select: {e.action, e.details}))
+
+      assert {"claim.reopen_requested", %{"final_review_id" => _}} = List.keyfind(actions, "claim.reopen_requested", 0)
+      assert {"claim.reopen_approved", %{"reopen_id" => rid}} = List.keyfind(actions, "claim.reopen_approved", 0)
+      assert rid == request.id
+    end
+
+    test "refusing needs a note and leaves the review final; it can be asked again",
+         %{ba: ba, ba2: ba2, claim: file} do
+      {:ok, request} = ask(ba, file)
+      assert {:error, [msg]} = answer(ba2, file, request, "reopen_refused")
+      assert msg =~ "Add a note"
+
+      assert {:ok, _} = answer(ba2, file, request, "reopen_refused", "The original decision stands.")
+      assert %{state: :final, decision: %{outcome: "legitimate"}} = status(file)
+
+      assert {:ok, second} = ask(ba, file, "New evidence.")
+      assert second.id != request.id
+      assert %{state: :reopen_requested} = status(file)
+    end
+
+    test "a signed-off referral can be reopened, pointing at its sign-off", %{ba: ba, ba2: ba2} do
+      file = claim()
+      {:ok, referral} = decide(ba, file, %{"outcome" => "refer_for_investigation", "note" => "Pattern."})
+      {:ok, sign_off} = Reviews.record_sign_off(ba2, file, %{"referral_id" => "#{referral.id}", "result" => "signed_off"})
+
+      {:ok, request} = ask(ba2, file)
+      assert request.confirms_review_id == sign_off.id
+      {:ok, _} = answer(ba, file, request, "reopen_approved")
+      assert {:ok, _} = decide(ba, file, %{"outcome" => "legitimate"})
+      assert %{state: :final, decision: %{outcome: "legitimate"}} = status(file)
+    end
+
+    test "only a final review can be reopened", %{ba: ba} do
+      open = claim()
+      assert {:error, [msg]} = ask(ba, open)
+      assert msg =~ "Only a final review"
+    end
   end
 end

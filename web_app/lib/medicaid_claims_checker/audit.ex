@@ -76,6 +76,9 @@ defmodule MedicaidClaimsChecker.Audit do
     "claim.decision_recorded" => "Recorded a decision on a claim",
     "claim.referral_signed_off" => "Signed off a referral",
     "claim.referral_returned" => "Returned a referral",
+    "claim.reopen_requested" => "Asked to reopen a final review",
+    "claim.reopen_approved" => "Approved reopening a review",
+    "claim.reopen_refused" => "Refused reopening a review",
     "claim.assigned" => "Took a claim from the review queue",
     "claim.released" => "Released a claim back to the review queue",
     "reviews.exported" => "Exported the decisions report (CSV)"

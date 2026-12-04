@@ -39,13 +39,17 @@ defmodule MedicaidClaimsCheckerWeb.ReviewLive.Index do
   def handle_params(params, _uri, socket) do
     assigned = if params["assigned"] in Reviews.assignment_filters(), do: params["assigned"], else: "all"
     state = if params["state"] in Reviews.queue_states(), do: params["state"], else: nil
+    reason = if params["reason"] in Reviews.queue_reasons(), do: params["reason"], else: nil
 
-    {:noreply, socket |> assign(:assigned, assigned) |> assign(:state_filter, state) |> load()}
+    {:noreply,
+     socket
+     |> assign(assigned: assigned, state_filter: state, reason_filter: reason)
+     |> load()}
   end
 
   @impl true
-  def handle_event("filter", %{"state" => state}, socket) do
-    {:noreply, push_patch(socket, to: queue_path(socket.assigns.assigned, state))}
+  def handle_event("filter", params, socket) do
+    {:noreply, push_patch(socket, to: queue_path(socket.assigns.assigned, params["state"], params["reason"]))}
   end
 
   def handle_event("take", %{"id" => id}, socket) do
@@ -64,19 +68,28 @@ defmodule MedicaidClaimsCheckerWeb.ReviewLive.Index do
 
   defp load(socket) do
     user = socket.assigns.current_user
-    queue = Reviews.list_queue(user, assigned: socket.assigns.assigned, state: socket.assigns.state_filter)
+    queue =
+      Reviews.list_queue(user,
+        assigned: socket.assigns.assigned,
+        state: socket.assigns.state_filter,
+        reason: socket.assigns.reason_filter
+      )
 
     socket
     |> assign(:queue, queue)
     |> assign(:counts, Reviews.queue_counts(user))
   end
 
-  defp queue_path(assigned, state) do
-    params = [{"assigned", assigned}, {"state", state}] |> Enum.reject(fn {k, v} -> v in [nil, ""] or (k == "assigned" and v == "all") end)
+  defp queue_path(assigned, state, reason) do
+    params = [{"assigned", assigned}, {"state", state}, {"reason", reason}] |> Enum.reject(fn {k, v} -> v in [nil, ""] or (k == "assigned" and v == "all") end)
     ~p"/review?#{params}"
   end
 
   defp state_options, do: Enum.map(Reviews.queue_states(), &{@state_labels[&1], &1})
+
+  @reason_labels %{"flagged" => "Flagged by the rules", "not_assessed" => "Not assessed", "random_audit" => "Random audit"}
+
+  defp reason_options, do: Enum.map(Reviews.queue_reasons(), &{@reason_labels[&1], &1})
 
   defp state_text(%{state: :awaiting_sign_off, decision_user_id: id}, %User{id: id}),
     do: "Awaiting sign-off (your referral: another BA signs off)"

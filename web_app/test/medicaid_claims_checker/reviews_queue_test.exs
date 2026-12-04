@@ -267,4 +267,23 @@ defmodule MedicaidClaimsChecker.ReviewsQueueTest do
       assert Enum.all?(1..200, fn _ -> Reviews.pick_for_audit?(Decimal.new(100)) end)
     end
   end
+
+  describe "the :reason filter" do
+    test "narrows the queue to flagged, not assessed or random-audit claims", %{ba: ba} do
+      flagged = claim(%{})
+      not_assessed = claim(%{status: "not_assessed", evaluation_report: nil})
+
+      audit =
+        claim(%{
+          evaluation_report: %{"overallRisk" => "LowRisk", "matchedRules" => 0, "results" => []},
+          audit_sampled_at: ~U[2026-12-04 12:00:00Z]
+        })
+
+      assert ids(ba, reason: "flagged") == [flagged.id]
+      assert ids(ba, reason: "not_assessed") == [not_assessed.id]
+      assert ids(ba, reason: "random_audit") == [audit.id]
+      assert Enum.sort(ids(ba)) == Enum.sort([flagged.id, not_assessed.id, audit.id])
+      assert Reviews.list_queue(ba, reason: "random_audit").total == 1
+    end
+  end
 end

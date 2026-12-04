@@ -285,10 +285,14 @@ defmodule MedicaidClaimsChecker.Reviews do
   ## Review queue
 
   @queue_states ~w(none open awaiting_sign_off returned)
+  @queue_reasons ~w(flagged not_assessed random_audit)
   @assignment_filters ~w(all mine unassigned)
 
   @doc "The review states the queue can be filtered by (see `status/1`)."
   def queue_states, do: @queue_states
+
+  @doc "Why a claim is in the queue, as the queue can be filtered by (see `review_reason/1`)."
+  def queue_reasons, do: @queue_reasons
 
   @doc "The assignment filters: all, mine or unassigned."
   def assignment_filters, do: @assignment_filters
@@ -300,7 +304,8 @@ defmodule MedicaidClaimsChecker.Reviews do
   is taken from the stored claim.
 
   Options: `:assigned` ("all", "mine" or "unassigned"), `:state` (nil or
-  one of `queue_states/0`) and `:limit` (default 200).
+  one of `queue_states/0`), `:reason` (nil or one of `queue_reasons/0`) and
+  `:limit` (default 200).
 
   Returns `%{entries: [...], total: n}`, where `total` counts every match.
   Each entry has `:id`, `:claim_id`, `:status`, `:received_at`, `:batch`,
@@ -308,7 +313,7 @@ defmodule MedicaidClaimsChecker.Reviews do
   (a `%User{}` or nil).
   """
   def list_queue(user, opts \\ []) do
-    query = queue_query(user, opts[:assigned] || "all", opts[:state])
+    query = queue_query(user, opts[:assigned] || "all", opts[:state], opts[:reason])
 
     entries =
       query
@@ -342,12 +347,12 @@ defmodule MedicaidClaimsChecker.Reviews do
 
   @doc "How many claims are in the queue: `%{all: n, mine: n, unassigned: n}`."
   def queue_counts(user) do
-    Map.new(@assignment_filters, &{String.to_atom(&1), count(queue_query(user, &1, nil))})
+    Map.new(@assignment_filters, &{String.to_atom(&1), count(queue_query(user, &1, nil, nil))})
   end
 
   defp count(query), do: query |> exclude(:order_by) |> select([f], count(f.id)) |> Repo.one()
 
-  defp queue_query(user, assigned, state) do
+  defp queue_query(user, assigned, state, reason) do
     newest_decisions =
       from(r in Review,
         where: r.kind == "decision",
@@ -378,6 +383,7 @@ defmodule MedicaidClaimsChecker.Reviews do
     )
     |> filter_assigned(assigned, user)
     |> filter_state(state)
+    |> filter_reason(reason)
   end
 
   defp filter_assigned(query, "mine", user), do: where(query, [f, b, d, s, a], a.user_id == ^user.id)
@@ -394,6 +400,23 @@ defmodule MedicaidClaimsChecker.Reviews do
     do: where(query, [f, b, d, s], d.outcome == "refer_for_investigation" and s.outcome == "returned")
 
   defp filter_state(query, _any), do: query
+
+  # The same tests as review_reason/1.
+  defp filter_reason(query, "not_assessed"), do: where(query, [f], f.status == "not_assessed")
+
+  defp filter_reason(query, "flagged"),
+    do: where(query, [f], f.status == "evaluated" and coalesce(fragment("(?->>'matchedRules')::int", f.evaluation_report), 0) > 0)
+
+  defp filter_reason(query, "random_audit"),
+    do:
+      where(
+        query,
+        [f],
+        f.status == "evaluated" and coalesce(fragment("(?->>'matchedRules')::int", f.evaluation_report), 0) == 0 and
+          not is_nil(f.audit_sampled_at)
+      )
+
+  defp filter_reason(query, _any), do: query
 
   defp queue_entry(row) do
     state =

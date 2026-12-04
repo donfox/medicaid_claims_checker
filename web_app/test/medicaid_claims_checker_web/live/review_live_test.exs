@@ -122,4 +122,34 @@ defmodule MedicaidClaimsCheckerWeb.ReviewLiveTest do
     view = open(ba)
     assert has_element?(view, "#random-audit-#{file.id}", "Random audit: no rule triggered")
   end
+
+  test "the Why filter shows only random-audit claims, and keeps the tab", %{ba: ba} do
+    flagged = claim("FLAG01")
+
+    audit =
+      claim("AUDIT02")
+      |> Ecto.Changeset.change(
+        evaluation_report: %{"overallRisk" => "LowRisk", "matchedRules" => 0, "results" => []},
+        audit_sampled_at: ~U[2026-12-04 15:00:00Z]
+      )
+      |> Repo.update!()
+
+    view = open(ba, ~p"/review?assigned=unassigned")
+    view |> element("#queue-filter") |> render_change(%{reason: "random_audit", state: ""})
+    assert_patch(view, ~p"/review?assigned=unassigned&reason=random_audit")
+    assert has_element?(view, "#queue-claim-#{audit.id}")
+    refute has_element?(view, "#queue-claim-#{flagged.id}")
+    assert has_element?(view, "#queue-reason option[selected][value=random_audit]")
+
+    # Switching tabs keeps the filter.
+    view |> element("#queue-tab-all") |> render_click()
+    assert_patch(view, ~p"/review?reason=random_audit")
+    refute has_element?(view, "#queue-claim-#{flagged.id}")
+  end
+
+  test "an unknown Why value is ignored", %{ba: ba} do
+    flagged = claim("FLAG02")
+    view = open(ba, ~p"/review?reason=nonsense")
+    assert has_element?(view, "#queue-claim-#{flagged.id}")
+  end
 end

@@ -62,6 +62,12 @@
         <%!-- Findings --%>
         <section id="claim-findings" class="p-5 bg-white rounded-lg shadow-md">
           <h2 class="text-xl font-semibold text-gray-900 mb-3">Findings</h2>
+          <%!-- The engine could not check this claim, but a provider check found something. --%>
+          <%= if @file.status == "not_assessed" and @findings.matched_results != [] do %>
+            <p id="not-assessed-detail" class="mb-3 p-3 bg-amber-50 border border-amber-200 rounded-lg text-sm text-amber-900">
+              {not_assessed_message(@file)}
+            </p>
+          <% end %>
           <%= if @findings.matched_results != [] do %>
             <ul class="space-y-2">
               <%= for mr <- @findings.matched_results do %>

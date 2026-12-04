@@ -153,7 +153,7 @@ CA-signed one.
 
 ## Risk Scoring
 
-The UI shows, per evaluated claim under **Risk Scoring Details**, the number of rules triggered, a weighted score (computed by the web app from the matched actions), the overall risk level, the triggered rules, and any rules that could not be checked.
+The web app's claim page (`/claims/:id`, opened from Jobs History or the review queue) shows, per evaluated claim, the number of rules triggered, a weighted score (computed by the web app from the matched actions), the overall risk level, the triggered rules, and any rules that could not be checked.
 
 ### Overall risk level
 

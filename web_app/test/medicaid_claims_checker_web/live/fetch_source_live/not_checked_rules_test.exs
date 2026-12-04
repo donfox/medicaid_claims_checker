@@ -88,16 +88,20 @@ defmodule MedicaidClaimsCheckerWeb.FetchSourceLive.NotCheckedRulesTest do
 
     assert render(view) =~ "1 not checked (missing data)"
 
-    html = view |> element(~s(tr[phx-value-id="#{incomplete.id}"])) |> render_click()
+    # The claim page lists the rules that could not be checked.
+    html = findings_html(conn, incomplete)
     assert html =~ "Not checked — missing or unusable data"
-    assert html =~ "FutureServiceDate"
     assert html =~ "FutureServiceDate</span>: service_lines[].date_of_service missing"
-    refute html =~ "claim is clean"
+    assert html =~ "some rules could not be checked"
 
-    view |> element(~s(tr[phx-value-id="#{incomplete.id}"])) |> render_click()
-    html = view |> element(~s(tr[phx-value-id="#{complete.id}"])) |> render_click()
-    assert html =~ "claim is clean"
+    html = findings_html(conn, complete)
+    assert html =~ "No rules triggered."
     refute html =~ "Not checked — missing or unusable data"
+  end
+
+  defp findings_html(conn, file) do
+    {:ok, view, _html} = live(conn, ~p"/claims/#{file.id}")
+    view |> element("#claim-findings") |> render()
   end
 
   test "the Clean filter leaves out claims with undecided rules", %{conn: conn} do
@@ -126,8 +130,8 @@ defmodule MedicaidClaimsCheckerWeb.FetchSourceLive.NotCheckedRulesTest do
     )
     |> Repo.update!()
 
-    view = open_batch(conn, batch)
-    html = view |> element(~s(tr[phx-value-id="#{incomplete.id}"])) |> render_click()
+    _ = batch
+    html = findings_html(conn, incomplete)
 
     assert html =~ "FutureServiceDate"
     refute html =~ "FutureServiceDate</span>:"

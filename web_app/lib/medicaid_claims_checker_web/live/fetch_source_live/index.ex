@@ -43,7 +43,6 @@ defmodule MedicaidClaimsCheckerWeb.FetchSourceLive.Index do
      |> assign(:expanded_batch_ids, MapSet.new())
      # Claims of expanded batches only: batch id => %{files: [...], total: n}
      |> assign(:batch_files, %{})
-     |> assign(:expanded_batch_file_ids, MapSet.new())
      |> assign(:batch_risk_filter, nil)
      |> assign(:upload_status, :idle)
      |> assign(:upload_message, nil)
@@ -502,23 +501,6 @@ defmodule MedicaidClaimsCheckerWeb.FetchSourceLive.Index do
            |> assign(:expanded_batch_ids, MapSet.put(expanded, parsed_id))
            |> load_batch_files(parsed_id)}
         end
-
-      _ ->
-        {:noreply, put_flash(socket, :error, "Invalid request.")}
-    end
-  end
-
-  def handle_event("toggle_batch_file_detail", %{"id" => id}, socket) do
-    case Integer.parse(id) do
-      {parsed_id, ""} ->
-        expanded = socket.assigns.expanded_batch_file_ids
-
-        updated =
-          if MapSet.member?(expanded, parsed_id),
-            do: MapSet.delete(expanded, parsed_id),
-            else: MapSet.put(expanded, parsed_id)
-
-        {:noreply, assign(socket, :expanded_batch_file_ids, updated)}
 
       _ ->
         {:noreply, put_flash(socket, :error, "Invalid request.")}

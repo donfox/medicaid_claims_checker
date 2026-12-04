@@ -11,7 +11,7 @@ defmodule MedicaidClaimsCheckerWeb.ClaimFormat do
   def no_findings_message(file, findings) do
     cond do
       file.status == "not_assessed" ->
-        {:amber, "Not assessed: the rules engine could not check this claim. #{file.error_message}"}
+        {:amber, not_assessed_message(file)}
 
       file.status == "translated" and file.batch.status == "failed" ->
         {:gray, "Evaluation did not run: the rules engine was unavailable when this batch was processed."}
@@ -26,6 +26,12 @@ defmodule MedicaidClaimsCheckerWeb.ClaimFormat do
         {:green, "No rules triggered."}
     end
   end
+
+  @doc "Why a not-assessed claim was not checked, and that it is not clean."
+  def not_assessed_message(file),
+    do:
+      "Not assessed: the rules engine could not check this claim (#{file.error_message}). " <>
+        "It is not clean: a BA must review it."
 
   # One line saying where the claim's review stands.
   def review_status_text(%{state: :none}), do: "No decision yet."

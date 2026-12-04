@@ -70,17 +70,21 @@ defmodule MedicaidClaimsCheckerWeb.FetchSourceLive.NotAssessedTest do
     assert has_element?(view, "#not-assessed-#{slow.id}", "NOT ASSESSED")
     assert render(view) =~ "Not assessed: evaluation timed out after 30 s"
 
-    html = view |> element(~s(tr[phx-value-id="#{slow.id}"])) |> render_click()
-    assert has_element?(view, "#not-assessed-detail-#{slow.id}")
-    assert html =~ "Not assessed — the rules were not checked"
-    assert html =~ "a BA must review it"
-    refute html =~ "claim is clean"
-
-    row = view |> element(~s(tr[phx-value-id="#{slow.id}"])) |> render()
+    row = view |> element("#batch-file-#{slow.id}") |> render()
     assert row =~ "Not assessed"
     refute row =~ "LowRisk"
     refute row =~ "CLEAN"
     refute row =~ "No rules triggered"
+  end
+
+  test "a not-assessed claim's page says it is not clean and needs a BA", %{conn: conn} do
+    {_batch, slow, _ok} = insert_batch_with_files()
+    {:ok, view, _html} = live(conn, ~p"/claims/#{slow.id}")
+
+    html = view |> element("#claim-findings") |> render()
+    assert html =~ "Not assessed: the rules engine could not check this claim (evaluation timed out after 30 s)."
+    assert html =~ "a BA must review it"
+    refute html =~ "No rules triggered"
   end
 
   test "the Clean filter leaves out a not-assessed claim; its own filter shows it",

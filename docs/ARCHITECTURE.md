@@ -154,8 +154,8 @@ These are active design and implementation constraints, not future goals:
 
 Open items not covered elsewhere, most of them found in the April 2026 code
 reviews.
-Items already planned are in [ML_PLAN.md](ML_PLAN.md): its logging and audit
-plan, and the [ML path's open issues](ML_PLAN.md#issues-to-resolve-before-building-the-python-service).
+Items already planned are elsewhere: the logging and audit plan in
+[CLAIM_REVIEW.md](CLAIM_REVIEW.md#logging-and-audit), and the [ML path's open issues](ML_PLAN.md#issues-to-resolve-before-building-the-python-service).
 
 - **Most of the exclusion list can only be matched by name, and loosely.**
   The `ExcludedProvider` rule rejects a claim whose provider NPI was on the

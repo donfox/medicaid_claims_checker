@@ -1,7 +1,7 @@
 defmodule MedicaidClaimsCheckerWeb.ClaimLive.Show do
   @moduledoc """
   The claim page, `/claims/:id`: one claim's summary, diagnosis codes,
-  service lines and findings, for a BA reviewing it (docs/ML_PLAN.md, "BA
+  service lines and findings, for a BA reviewing it (docs/CLAIM_REVIEW.md, "BA
   claim review").
 
   The claim is loaded only once the browser's live connection is up, never

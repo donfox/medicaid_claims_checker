@@ -1,7 +1,7 @@
 defmodule MedicaidClaimsCheckerWeb.ReviewLive.Index do
   @moduledoc """
   The review queue, `/review`: every claim the rules flagged or could not
-  assess whose review is not final, across all batches (docs/ML_PLAN.md,
+  assess whose review is not final, across all batches (docs/CLAIM_REVIEW.md,
   "BA claim review"). Clearing Jobs History does not change it.
 
   A BA takes a claim ("Take") so others can see who is working on it, and

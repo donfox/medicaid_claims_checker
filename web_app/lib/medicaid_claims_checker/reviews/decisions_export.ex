@@ -1,7 +1,7 @@
 defmodule MedicaidClaimsChecker.Reviews.DecisionsExport do
   @moduledoc """
   The decisions report: every decision and sign-off recorded in a date
-  range, as CSV (docs/ML_PLAN.md, "BA claim review").
+  range, as CSV (docs/CLAIM_REVIEW.md, "BA claim review").
 
   One row per `claim_reviews` row, oldest first. It names the claim, the
   BA and what they decided, with the findings they saw, but nothing that

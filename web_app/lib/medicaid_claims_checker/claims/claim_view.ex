@@ -5,7 +5,7 @@ defmodule MedicaidClaimsChecker.Claims.ClaimView do
 
   Member details that identify a person (names, member ID, date of birth,
   address, group number) are kept apart in `member/1`, which the page shows
-  only after an audited reveal (HIPAA minimum necessary; docs/ML_PLAN.md,
+  only after an audited reveal (HIPAA minimum necessary; docs/CLAIM_REVIEW.md,
   "BA claim review"). Everything else, including the member's sex and age
   in years (90+ above 89, a HIPAA Safe Harbor identifier otherwise), is in
   `summary/1`.

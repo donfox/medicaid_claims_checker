@@ -2,7 +2,7 @@ defmodule MedicaidClaimsChecker.Repo.Migrations.CreateClaimReviews do
   use Ecto.Migration
 
   # A BA's decisions on claims, and second-BA sign-offs of referrals
-  # (docs/ML_PLAN.md, "BA claim review"). Rows are only ever added: a changed
+  # (docs/CLAIM_REVIEW.md, "BA claim review"). Rows are only ever added: a changed
   # decision is a new row, so the history stays intact. See
   # MedicaidClaimsChecker.Reviews.
   def up do

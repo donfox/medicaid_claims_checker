@@ -1,7 +1,7 @@
 defmodule MedicaidClaimsChecker.Repo.Migrations.AddUploadedByToBatches do
   use Ecto.Migration
 
-  # Who uploaded each batch (docs/ML_PLAN.md, "Logging and audit"). Empty for
+  # Who uploaded each batch (docs/CLAIM_REVIEW.md, "Logging and audit"). Empty for
   # a scheduled fetch, and for batches made before this column existed.
   # No ON DELETE action, as for audit_events: a user who uploaded a batch
   # cannot be deleted.

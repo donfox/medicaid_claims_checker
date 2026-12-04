@@ -1,7 +1,7 @@
 defmodule MedicaidClaimsChecker.Repo.Migrations.CreateAuditEvents do
   use Ecto.Migration
 
-  # The audit log: one row per action, only ever added (docs/ML_PLAN.md,
+  # The audit log: one row per action, only ever added (docs/CLAIM_REVIEW.md,
   # "Logging and audit", item 1). See MedicaidClaimsChecker.Audit.
   def up do
     create table(:audit_events) do

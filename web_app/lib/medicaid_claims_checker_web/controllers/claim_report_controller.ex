@@ -1,7 +1,7 @@
 defmodule MedicaidClaimsCheckerWeb.ClaimReportController do
   @moduledoc """
   The claim report, `/claims/:id/report`: one claim on a page made for
-  printing or saving as PDF (docs/ML_PLAN.md, "BA claim review").
+  printing or saving as PDF (docs/CLAIM_REVIEW.md, "BA claim review").
 
   It holds the claim's findings, its full review history and the claim's
   details, but leaves out member names, IDs, dates of birth and addresses:

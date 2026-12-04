@@ -1,7 +1,7 @@
 defmodule MedicaidClaimsChecker.Repo.Migrations.CreateClaimAssignments do
   use Ecto.Migration
 
-  # Which BA has taken a claim from the review queue (docs/ML_PLAN.md, "BA
+  # Which BA has taken a claim from the review queue (docs/CLAIM_REVIEW.md, "BA
   # claim review"). At most one BA per claim. Unlike claim_reviews, a row is
   # deleted when the BA releases the claim: the audit log keeps the history
   # (claim.assigned / claim.released).

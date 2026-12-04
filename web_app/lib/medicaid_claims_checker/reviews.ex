@@ -1,6 +1,6 @@
 defmodule MedicaidClaimsChecker.Reviews do
   @moduledoc """
-  BA claim review: the system recommends, a BA decides (docs/ML_PLAN.md,
+  BA claim review: the system recommends, a BA decides (docs/CLAIM_REVIEW.md,
   "BA claim review").
 
   A **decision** records an outcome, agree or disagree for each triggered
@@ -24,7 +24,7 @@ defmodule MedicaidClaimsChecker.Reviews do
 
   For now only claims the rules engine flagged or could not assess can be
   reviewed. Clean claims will be reviewable through the random audit
-  sample once it is built (docs/ML_PLAN.md, "Limits of the whole system").
+  sample once it is built (docs/CLAIM_REVIEW.md, "Random audit sample").
 
   The **review queue** (`list_queue/2`) is every reviewable claim without a
   final decision, across all batches. A BA can take a claim from it

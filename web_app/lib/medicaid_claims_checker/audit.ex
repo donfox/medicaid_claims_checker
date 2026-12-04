@@ -2,7 +2,7 @@ defmodule MedicaidClaimsChecker.Audit do
   @moduledoc """
   The audit log: who logged in, who changed a rule, what an admin changed,
   who uploaded claims. HIPAA's Security Rule requires a record of access to
-  systems holding patient data (docs/ML_PLAN.md, "Logging and audit").
+  systems holding patient data (docs/CLAIM_REVIEW.md, "Logging and audit").
 
   Rows are only ever added; the database refuses changes and deletions.
 
@@ -16,7 +16,7 @@ defmodule MedicaidClaimsChecker.Audit do
 
   Claim views, member-detail reveals, BA decisions and sign-offs are
   recorded by the claim page. Later work adds report exports (see "BA
-  claim review" in docs/ML_PLAN.md).
+  claim review" in docs/CLAIM_REVIEW.md).
   """
 
   import Ecto.Query

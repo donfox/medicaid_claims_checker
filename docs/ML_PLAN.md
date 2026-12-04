@@ -1,6 +1,6 @@
 # ML Plan: trained models before the LLM scorer
 
-Status: **proposal, not started** (written 2026-11-07). Nothing here has been downloaded, built or changed yet. Each phase below ends with a review, and the next one starts only when it is approved.
+Status: **proposal, not started** (written 2026-11-07). No model, training data or Python service exists yet; only the exclusion list (`leie_exclusions`) is in place, because the ExcludedProvider rule needs it anyway. BA claim review is a separate feature, in [CLAIM_REVIEW.md](CLAIM_REVIEW.md). Each phase below ends with a review, and the next one starts only when it is approved.
 
 Edition 2's rule applies throughout: **a model score is evidence for a business analyst (BA), never a decision.**
 
@@ -215,7 +215,7 @@ Calling an outside LLM through an API is a **separate, later step**. It also dep
 
 ## Storage and database
 
-Each source is stored where it is used. The web app owns every database table, through Ecto migrations, as with `nppes_providers`; Python reads and writes rows but never changes the schema. One existing table changes: `batches` gains the user who uploaded it (see [BA claim review](#ba-claim-review)).
+Each source is stored where it is used. The web app owns every database table, through Ecto migrations, as with `nppes_providers`; Python reads and writes rows but never changes the schema.
 
 The raw HHS Medicaid Provider Spending data (several GB, exact size confirmed before download) stays out of the database: files in `ml_service/data/`, converted once to Parquet. Only training reads these rows, all at once, and DuckDB or Polars does that faster than Postgres, which keeps the app's database small.
 
@@ -227,10 +227,8 @@ The raw HHS Medicaid Provider Spending data (several GB, exact size confirmed be
 | `ml_model_versions` | 2 | Python training | Scoring service; web app | One row per trained version: model name (the catalogue name), version, data years, test results, model card link, status `candidate`, `active` or `retired` |
 | `ml_provider_scores` | 3 | Python training | Scoring service | One row per provider per model version (~1 million per version): NPI, score, top reasons, peer group, or *not assessed* with the reason |
 | `claim_ml_results` | 3–4 | Web app, from the engine's reply | Claim page; Python (labels) | One row per claim per model: model and version, score, band, reasons, or *not assessed* |
-| `claim_reviews` | **Built 2026-12-02** | Web app, when a BA decides or signs off | Claim page, review queue, reports; Python (labels for models 9–10) | Claim, BA, outcome, agree or disagree per triggered rule, note, time, why the claim was reviewed (*flagged*, *not assessed* or *random audit*), the review a sign-off confirms, and a snapshot of the rule findings and ML scores shown when deciding. Rows are added, never changed. |
-| `claim_assignments` | **Built 2026-12-03** | Web app, when a BA takes or releases a claim in the review queue | Review queue | Which BA has a claim: one row per claim, deleted on release (the audit log keeps the history). |
 
-Python reads `nppes_providers` straight from Postgres for peer groups, so nothing is copied.
+Python reads `nppes_providers` straight from Postgres for peer groups, so nothing is copied. For labels it will also read BA decisions from `claim_reviews`, which the claim review feature already writes ([CLAIM_REVIEW.md](CLAIM_REVIEW.md#tables)); models 9–10 depend on them.
 
 ### How the models use the database
 
@@ -305,7 +303,7 @@ Python reads `nppes_providers` straight from Postgres for peer groups, so nothin
 
 - On each claim, the ML finding appears as a recommendation: band, score, top reasons, model version. A claim the model could not assess is shown as such.
 - The BA's decision on a claim is stored in `claim_reviews` (built earlier, see [decision 4](#decisions-on-the-database)) with the model version that scored it. Final decisions become training labels for future retraining.
-- The random audit sample starts (see [Limits of the whole system](#limits-of-the-whole-system)).
+- The random audit sample, part of claim review ([CLAIM_REVIEW.md](CLAIM_REVIEW.md#random-audit-sample-not-built)), is running, so the model's misses can be measured too.
 - BillingPatternAnomalyModel moves from *Not connected* to *Active* in the catalogue.
 
 **Done when:** you have tried it in the app with test data.
@@ -333,7 +331,7 @@ The Default Rules, BA Rules and ML Models together do not catch every anomalous 
 
 - **Beyond claims data.** Services never provided but billed at normal codes and volumes, medical necessity, kickbacks, and stolen provider identities can look normal on a claim. They need investigators, member contact or medical-records audits (see [Out of scope](#out-of-scope)).
 - **Data the app lacks.** Eligibility, death records, state enrollment, pharmacy claims and patient-level history; see *Future data sources* under [Data](#data).
-- **Misses can't be seen directly.** Every label from BA decisions comes from claims that were already flagged, so models trained only on them learn to catch what the rules already catch. A **random audit sample** fixes this: BAs also review a small random share (for example 1%) of claims nothing flagged. That estimates the miss rate and gives unbiased labels, which matters most for AnalystOutcomeModel and RuleEffectivenessModel. Each such review is recorded in `claim_reviews` as *random audit*.
+- **Misses can't be seen directly.** Every label from BA decisions comes from claims that were already flagged, so models trained only on them learn to catch what the rules already catch. A **random audit sample** fixes this: BAs also review a small random share (for example 1%) of claims nothing flagged. That estimates the miss rate and gives unbiased labels, which matters most for AnalystOutcomeModel and RuleEffectivenessModel. Each such review is recorded in `claim_reviews` as *random audit*; the sample is part of claim review ([CLAIM_REVIEW.md](CLAIM_REVIEW.md#random-audit-sample-not-built)) and also measures what the rules miss.
 
 ## Where things live
 
@@ -386,7 +384,7 @@ Decided 2026-11-29. The LLM step lives in `ml_service/`, so it shares the featur
 The rules that keep them apart:
 
 1. **Separate packages.** LLM code lives only in `src/claims_ml/llm/`. `models/`, `training/` and the scoring path in `service/` never import it, so no ML score can depend on an LLM.
-2. **Separate results.** An LLM opinion is stored apart from `claim_ml_results` and shown as a different kind of finding from an ML score. Each records its model and version, and for the LLM the prompt and reply too ([Logging and audit](#logging-and-audit), item 5), so a BA never mistakes one for the other.
+2. **Separate results.** An LLM opinion is stored apart from `claim_ml_results` and shown as a different kind of finding from an ML score. Each records its model and version, and for the LLM the prompt and reply too ([Logging and audit](CLAIM_REVIEW.md#logging-and-audit), item 5), so a BA never mistakes one for the other.
 3. **Off by default.** The LLM step runs only when configured. ML scoring works the same with it switched off or failing.
 
 With these rules the LLM step can later move to its own service if needed, for example to keep the code that sends claim data outside the machine, and its API key, in a separate process.
@@ -406,74 +404,7 @@ Decided 2026-12-01: each recommendation was accepted. Decision 3 was relaxed for
 1. **Who loads the exclusion list?** The web app: an Elixir importer built like the NPPES refresh, with a monthly schedule and a status panel on the Admin page (built 2026-12-02). The ExcludedProvider rule needs the table whether or not ML runs; Python only reads it.
 2. **Where do ML results go?** The separate `claim_ml_results` table, not the engine's `evaluation_report` on `edi_files`, so each model's version stays queryable for training labels and audits.
 3. **What can Python access?** Changed 2026-12-02: **for now Python shares the web app's database login**, to keep development simple. That login can read every table, including claims with patient details, so Python's code reads only the tables listed here. Before real data or production, it gets the planned login of its own, which enforces the limits. That login can read `nppes_providers`, `leie_exclusions` and the outcome columns of `claim_reviews`, and write only the `ml_*` tables. It cannot read a review's note or snapshot, because a BA's free-text note may mention a member. No access to `edi_files` until models 6–8; those rows hold patient data, so that access is a separate decision made then.
-4. **When is `claim_reviews` built?** It is the missing piece of Edition 2's "the system recommends, a BA decides": the app has nowhere to record a decision today. The design is in [BA claim review](#ba-claim-review). It is built before or alongside the ML work, not left to Phase 4, after `audit_events` (see its build order).
-
-## BA claim review
-
-Designed and accepted 2026-11-23, for Edition 2. Built 2026-12-02/03: the claim page, decisions (`claim_reviews`), the review queue and both reports. Still to come: the random audit sample. Business analysts (BAs) are the reviewers.
-
-**Today** a BA can find claims waiting for review in the queue (built 2026-12-03), take one, and record a decision on its claim page (built 2026-12-02), print or save a claim report for one claim, and export the decisions across claims as CSV (both built 2026-12-03). Since 2026-12-02 each batch records who uploaded it (empty for a scheduled fetch), shown as "by <email>" in Jobs History.
-
-**Pages and reports:**
-
-| Piece | What it does |
-|---|---|
-| Claim page, `/claims/:id` | **Built 2026-12-02**, with its review history. Summary, diagnosis codes, service lines, findings and "show original". The member shows only as sex and age (90+ above 89) until revealed. The claim loads only over the live connection, so each view writes one audit row. Claims evaluated before October 2026 kept only their findings, and the page says so. |
-| Review queue, `/review` | **Built 2026-12-03** ("Review queue" in the top bar). Claims that are flagged or not assessed and have no final decision, across batches and unaffected by clearing Jobs History; highest risk first, then oldest. Tabs for all, assigned to me and unassigned, and a review-status filter. A BA takes a claim ("Take") and can give it back ("Release"); one BA per claim, kept in `claim_assignments`, and both written to the audit log. Shows no member details, so viewing it is not audited. The random audit sample is not built yet, so clean claims are not listed. |
-| Link from Jobs History | Each claim row in Jobs History on Claims Intake links to its claim page, so a flagged claim can be opened straight from its upload. The review itself happens on the claim page; Claims Intake stays the upload log. (Added 2026-11-29; built 2026-12-02 as an "Open claim page" button in the expanded claim.) |
-| Decision form | **Built 2026-12-02** on the claim page. Outcome, agree or disagree for each triggered rule, and a note (needed for *Needs more information*, *Refer for investigation* and a returned referral). Saved with the BA and time. A changed decision is a new row, so the history stays intact. A decision made over a review the BA hadn't seen is refused. For now only flagged and not-assessed claims can be reviewed; clean claims wait for the random audit sample. |
-| Claim report, `/claims/:id/report` | **Built 2026-12-03**, opened from "Claim report" on the claim page. One claim, printable or saved as PDF from the browser: findings, review status and full history (BAs' notes as written), claim details, diagnosis codes and service lines. Member names, ID, date of birth and address are left out (sex and age only). Each one opened is written to the audit log, and the browser is told not to keep a copy. |
-| Decisions report | **Built 2026-12-03**: "Export decisions (CSV)" on the review queue page, for a date range (Eastern days, at most 366). One row per decision or sign-off: claim, BA, outcome, rule answers, note, the referral a sign-off confirms, and the risk and rules the BA saw. Times are UTC. Member names and IDs are left out; notes are included as written, with formula-like cells neutralized. Each export is written to the audit log with its range and row count. |
-
-**Outcomes:**
-
-| Outcome | Final? | Training label? |
-|---|---|---|
-| Problem confirmed | Yes | Yes |
-| Legitimate | Yes | Yes |
-| Needs more information | No, the claim stays in the queue | No |
-| Refer for investigation | Only after sign-off | Yes, once signed off |
-
-**Sign-off.** Only *Refer for investigation* needs it, because it is the outcome with consequences for a provider. A second BA confirms or returns the referral, and the BA who made it cannot sign it off. The sign-off is its own row in `claim_reviews`. A referral is an outcome of review, never a finding of fraud (see [Guardrails](#guardrails-all-phases)).
-
-**Member information** follows HIPAA's minimum-necessary rule:
-
-- Member names and IDs are hidden by default on the claim page and in the queue.
-- A "reveal" action shows them for that claim and writes who, which claim and when to the audit log.
-- "Show original" displays the raw claim, which contains member details, so it counts as a reveal.
-- Reports leave out member names and IDs.
-- CSV exports neutralize cells that a spreadsheet would run as a formula, because notes are free text.
-
-**Build order:** `audit_events` first (built 2026-12-02), because every piece above writes to it; then the uploader on `batches`, the claim page, and `claim_reviews` with the decision form (all built 2026-12-02); then the queue and both reports (built 2026-12-03).
-
-## Logging and audit
-
-App-wide work, not specific to ML, recorded here because it should be in place before the ML results and BA decisions are (reviewed 2026-11-20). Open; to be scheduled.
-
-**Today:**
-
-- **The web app** uses Elixir's standard logger: plain-text lines, with the time and level in development and also the request ID in production; debug level in development, info in production. About 75 log calls, mostly file fetching, the NPPES import and batch-evaluation failures. Passwords and CSRF tokens are masked.
-- **The engine** logs only its startup lines and two ML warnings: no line per request, and no errors, timeouts, refused requests or rate-limit hits.
-- **`scripts/start.sh`** writes `logs/backend.log` and `logs/frontend.log` (out of git). Since 2026-11-29 it first moves the previous run's logs to `logs/previous/`, keeping the last five of each.
-- **The database** already keeps a durable record of processing: `batches` (status, duplicates refused, files rejected), each claim's status and error in `edi_files`, the NPPES refresh's last status, and the background-job table.
-
-**Gaps, most important first:**
-
-1. **No audit trail.** (Partly done 2026-12-02, see item 1 below.) Nothing recorded who logged in, who viewed which claim, who edited or switched off a rule, or what an admin changed. HIPAA's Security Rule requires audit controls that record access to systems holding patient data.
-2. **The engine is silent,** and no request ID links a web app log line to the engine call it made.
-3. **The development log holds sensitive values.** At debug level the web app logs each LiveView session, including the login session token, and duplicate notices name claim IDs and files. Production's info level leaves out the session lines.
-4. **No search.** Logs are plain text. (History: done 2026-11-29, see item 3 below.)
-5. **Coming work needs more.** The scoring service and the LLM step must record what they produced: ML scores carry model versions in `claim_ml_results`; LLM prompts and outputs need the same treatment.
-
-**Planned:**
-
-| # | Change | Where |
-|---|---|---|
-| 1 | **Built 2026-12-02.** An `audit_events` table: one row per action (user, action, target, details, browser address for HTTP requests, time). The database refuses changes and deletions, and a user with audit rows cannot be deleted. It records logins (and failed logins, without what was typed), logouts, registration, password and account changes, admin changes to users, registration, NPPES, LEIE and fetch sources, rule adds, edits, switches and removals, and uploads (batch and counts, never file names). Admins see the latest 50 in an Audit Log panel on the Admin page. Claim views, member-detail reveals and "show original" are recorded since the claim page (2026-12-02). BA decisions and sign-offs are recorded since `claim_reviews` (2026-12-02), without their notes. Still to come, as each piece is built: report exports and random-audit reviews. `Audit` in the web app lists every action. | Web app, new table |
-| 2 | One log line per engine request: path, status, duration and claim count, never claim contents. The web app sends its request ID with each call, and the engine logs it. | Engine and web app |
-| 3 | **Done 2026-11-29.** Keep log history: rotate the previous run's logs into `logs/previous/` instead of overwriting them. | `scripts/start.sh` |
-| 4 | **Done 2026-11-29.** Keep the development debug level, and note in the README that `logs/` holds session tokens and claim IDs and must not be shared. | README |
-| 5 | The Python service logs one line per scoring request (model versions used, duration, no claim contents); the LLM step records each prompt, model and output with the claim or rule it concerned. | `ml_service/`, later the LLM step |
+4. **When is `claim_reviews` built?** It is the missing piece of Edition 2's "the system recommends, a BA decides": the app has nowhere to record a decision today. The design is in [CLAIM_REVIEW.md](CLAIM_REVIEW.md). It is built before or alongside the ML work, not left to Phase 4, after `audit_events` (see its build order).
 
 ## Out of scope
 

@@ -6,7 +6,7 @@ Edition 2's rule applies: **the system recommends, a BA decides.** Today the rec
 
 ## Tables
 
-All are owned by the web app (Ecto migrations). [DATABASE_ERD.md](DATABASE_ERD.md) does not list them yet.
+All are owned by the web app (Ecto migrations). [DATABASE_ERD.md](DATABASE_ERD.md#claim-review-and-audit) lists their columns.
 
 | Table | Built | Written by | Read by | Holds |
 |---|---|---|---|---|

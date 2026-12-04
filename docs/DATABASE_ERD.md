@@ -21,6 +21,7 @@ erDiagram
         string status "NOT NULL, default pending"
         jsonb_array duplicates "NOT NULL, default []"
         jsonb_array rejected_files "NOT NULL, default []"
+        bigint uploaded_by_id FK "nullable, users, no delete action"
         utc_datetime started_at
         utc_datetime completed_at
         utc_datetime inserted_at
@@ -221,9 +222,60 @@ erDiagram
     }
 ```
 
+## Claim review and audit
+
+Built 2026-12-02/03 for BA claim review; see [CLAIM_REVIEW.md](CLAIM_REVIEW.md).
+
+```mermaid
+erDiagram
+    edi_files ||--o{ claim_reviews : "reviewed in"
+    edi_files ||--o| claim_assignments : "taken by a BA"
+    users ||--o{ claim_reviews : "decides or signs off"
+    users ||--o{ claim_assignments : "has taken"
+    users ||--o{ audit_events : "did"
+    users ||--o{ batches : "uploaded"
+    claim_reviews ||--o| claim_reviews : "sign-off confirms"
+
+    claim_reviews {
+        bigint id PK
+        bigint edi_file_id FK "NOT NULL, no delete action"
+        bigint user_id FK "NOT NULL, no delete action"
+        string kind "NOT NULL: decision|sign_off"
+        string outcome "NOT NULL, see notes"
+        string reason "NOT NULL: flagged|not_assessed|random_audit"
+        bigint confirms_review_id FK "nullable, unique, sign-offs only"
+        jsonb rule_opinions "NOT NULL, default {}"
+        text note "nullable"
+        jsonb snapshot "NOT NULL, default {}"
+        utc_datetime_usec inserted_at
+    }
+
+    claim_assignments {
+        bigint id PK
+        bigint edi_file_id FK "NOT NULL, unique, cascade delete"
+        bigint user_id FK "NOT NULL, no delete action"
+        utc_datetime_usec inserted_at
+    }
+
+    audit_events {
+        bigint id PK
+        bigint user_id FK "nullable, no delete action"
+        string action "NOT NULL"
+        string target_type "nullable"
+        string target_id "nullable"
+        jsonb details "NOT NULL, default {}"
+        string ip "nullable"
+        utc_datetime_usec inserted_at
+    }
+```
+
 ## Relationships
 
-All foreign keys delete in cascade: removing the parent row removes its children.
+Most foreign keys delete in cascade: removing the parent row removes its
+children. The exceptions keep the review and audit history: a user who has
+uploaded a batch, taken or reviewed a claim, or has audit rows cannot be
+deleted (deactivate the account instead), and a claim with reviews cannot be
+deleted, so neither can its batch.
 
 | Parent | Child | Meaning |
 |---|---|---|
@@ -232,6 +284,10 @@ All foreign keys delete in cascade: removing the parent row removes its children
 | `fetch_sources` | `fetch_schedules` | When the source is polled (cron or interval). |
 | `fetch_sources` | `fetched_files` | Files the source has already picked up. |
 | `users` | `users_tokens` | Log-in sessions and password-setup links. |
+| `edi_files` | `claim_assignments` | The BA who has taken the claim (cascade delete). |
+| `edi_files` | `claim_reviews` | Decisions and sign-offs on the claim (no delete action). |
+| `claim_reviews` | `claim_reviews` | A sign-off points to the referral it confirms or returns (no delete action). |
+| `users` | `claim_reviews`, `claim_assignments`, `audit_events`, `batches` | Who decided, took the claim, did the action or uploaded the batch (no delete action). |
 
 `rule_catalogue` and `business_rules` are linked by matching `name`, with **no
 foreign key**. A catalogue entry written in the DSL has a `business_rules` row
@@ -251,7 +307,8 @@ are listed with status `Not connected` and never run. ML Models have none.
   status and timestamps. `duplicates` lists each claim or file refused as
   already submitted, naming the earlier submission. `rejected_files` lists
   each fetched file (or claim split from it) that could not be read, with
-  the reason.
+  the reason. `uploaded_by_id` is the user who uploaded it; empty for a
+  scheduled fetch and for batches made before 2026-12-02.
 - **`edi_files`**: one row per claim. `json_output` is the translated claim as
   ingested and is never overwritten; `evaluation_report` is the engine's report
   from the latest evaluation. `claim_fingerprint` is the SHA-256 of the claim
@@ -316,6 +373,27 @@ are listed with status `Not connected` and never run. ML Models have none.
   working if the email changes.
 - **`app_settings`**: app-wide switches, today only whether registration is
   open. A new database starts closed (migration 20261119120000).
+
+### Claim review and audit
+
+- **`claim_reviews`**: BA decisions and second-BA sign-offs, one row each.
+  Rows are only ever added: the database refuses changes, deletions and
+  truncation, so a changed decision is a new row. A `decision` has outcome
+  `problem_confirmed`, `legitimate`, `needs_more_info` or
+  `refer_for_investigation`; a `sign_off` has `signed_off` or `returned` and
+  names the referral in `confirms_review_id` (at most one sign-off per
+  referral). `rule_opinions` maps each triggered rule to agree or disagree;
+  `snapshot` holds the findings the BA saw. `note` is free text and may
+  mention a member.
+- **`claim_assignments`**: which BA has taken a claim from the review queue,
+  at most one per claim. The row is deleted when the BA releases the claim;
+  the audit log keeps the history.
+- **`audit_events`**: one row per recorded action (logins, admin changes,
+  rule changes, uploads, claim views, reveals, decisions, reports, exports).
+  `details` never holds claim or member contents, passwords or credentials;
+  `ip` is the browser's address for actions that arrive as an HTTP request.
+  Append-only, like `claim_reviews`. The actions are listed in
+  `MedicaidClaimsChecker.Audit`.
 
 ## Notes
 

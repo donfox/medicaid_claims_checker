@@ -13,6 +13,9 @@ defmodule MedicaidClaimsChecker.Reviews do
   | needs_more_info         | no, the claim stays open        |
   | refer_for_investigation | only once a second BA signs off |
 
+  A final review cannot be changed: no new decision is accepted, so one BA
+  cannot undo a referral a second BA signed off.
+
   A **sign-off** confirms or returns a referral. The BA who made the referral
   cannot sign it off, and each referral takes one sign-off. A returned
   referral leaves the claim open for a new decision. A referral is an
@@ -143,6 +146,9 @@ defmodule MedicaidClaimsChecker.Reviews do
       errors =
         []
         |> check(match?({:ok, _}, review_reason(file)), "This claim does not need a review.")
+        # A final review stands: otherwise one BA could undo a referral a
+        # second BA signed off.
+        |> check(status(reviews).state != :final, "This claim's review is final, so it cannot be changed.")
         |> check(outcome in Review.decision_outcomes(), "Choose an outcome.")
         |> check(
           Enum.all?(triggered, &(opinions[&1] in ["agree", "disagree"])),

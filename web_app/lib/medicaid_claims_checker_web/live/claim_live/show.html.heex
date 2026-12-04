@@ -132,6 +132,11 @@
                 <% end %>
               </p>
 
+            <% @review_status.state == :final -> %>
+              <p id="review-final" class="text-sm text-gray-800">
+                This review is final, so it cannot be changed here.
+              </p>
+
             <% @review_status.state == :awaiting_sign_off and @review_status.decision.user_id != @current_user.id -> %>
               <% referral = @review_status.decision %>
               <.form for={@sign_off_form} id="sign-off-form" phx-submit="sign_off" class="p-4 bg-amber-50 border border-amber-200 rounded-lg space-y-3">

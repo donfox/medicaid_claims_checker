@@ -108,10 +108,10 @@ defmodule MedicaidClaimsChecker.ReviewsQueueTest do
 
     test "a changed decision counts, not the first one", %{ba: ba} do
       file = claim(%{})
-      decide(ba, file, "legitimate")
-      assert ids(ba) == []
       decide(ba, file, "needs_more_info")
       assert ids(ba) == [file.id]
+      decide(ba, file, "legitimate")
+      assert ids(ba) == []
     end
 
     test "filters by review status", %{ba: ba} do

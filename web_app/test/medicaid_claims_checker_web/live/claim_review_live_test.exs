@@ -61,6 +61,8 @@ defmodule MedicaidClaimsCheckerWeb.ClaimReviewLiveTest do
 
     assert has_element?(view, "#claim-flash", "Decision recorded: Legitimate.")
     assert has_element?(view, "#review-status", "Final: Legitimate")
+    assert has_element?(view, "#review-final")
+    refute has_element?(view, "#review-form")
     assert has_element?(view, "#review-history", "suspicious_low_charge: disagree")
     assert has_element?(view, "#review-history", "Charge matches the fee schedule.")
     refute has_element?(view, "#review-errors")

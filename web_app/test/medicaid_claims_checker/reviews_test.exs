@@ -153,6 +153,33 @@ defmodule MedicaidClaimsChecker.ReviewsTest do
     end
   end
 
+  describe "a final review" do
+    test "takes no new decision, from the same BA or another", %{ba: ba, ba2: ba2} do
+      file = claim()
+      {:ok, _} = decide(ba, file, %{"outcome" => "legitimate"})
+
+      for user <- [ba, ba2] do
+        assert {:error, ["This claim's review is final, so it cannot be changed."]} =
+                 decide(user, file, %{"outcome" => "problem_confirmed"})
+      end
+
+      assert [%{outcome: "legitimate"}] = Reviews.list_for_claim(file.id)
+    end
+
+    test "a signed-off referral cannot be undone by one BA", %{ba: ba, ba2: ba2} do
+      file = claim()
+      {:ok, referral} = decide(ba, file, %{"outcome" => "refer_for_investigation", "note" => "Pattern."})
+      {:ok, _} = Reviews.record_sign_off(ba2, file, %{"referral_id" => "#{referral.id}", "result" => "signed_off"})
+
+      for user <- [ba, ba2] do
+        assert {:error, [message]} = decide(user, file, %{"outcome" => "legitimate"})
+        assert message =~ "final"
+      end
+
+      assert %{state: :final, decision: %{outcome: "refer_for_investigation"}} = status(file)
+    end
+  end
+
   describe "referrals and sign-off" do
     setup %{ba: ba} do
       file = claim()

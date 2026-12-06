@@ -64,6 +64,7 @@ How it works:
 
 Running and administering:
 
+- [User manual](docs/USER_MANUAL.md): using the app page by page, for BAs and other users: uploading claims, the claim page, the review queue, decisions and sign-off, reports, business rules and your account
 - [Configuration](docs/CONFIGURATION.md): every setting both services read, with its default
 - [Admin guide](docs/ADMIN_GUIDE.md): managing accounts on the Admin page, including password links for users without a password or who have forgotten it
 

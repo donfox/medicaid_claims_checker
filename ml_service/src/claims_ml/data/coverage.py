@@ -50,26 +50,50 @@ def open_spending(parquet: Path) -> duckdb.DuckDBPyConnection:
     return con
 
 
+# Rows with no billing provider are left out of every money figure: the
+# 2026-02-09 release has 7.8 million of them, including 62 claiming between
+# $1 billion and $7.5 trillion each (about $20 trillion), clearly errors.
+HAS_BILLING = "BILLING_PROVIDER_NPI_NUM IS NOT NULL AND trim(BILLING_PROVIDER_NPI_NUM) <> ''"
+
+
 def spending_totals(con: duckdb.DuckDBPyConnection) -> dict:
-    rows, first, last, paid, lines = con.execute(
-        """SELECT count(*), min(CLAIM_FROM_MONTH), max(CLAIM_FROM_MONTH),
-                  sum(TOTAL_PAID), sum(TOTAL_CLAIM_LINES) FROM spending"""
+    rows, first, last = con.execute(
+        "SELECT count(*), min(CLAIM_FROM_MONTH), max(CLAIM_FROM_MONTH) FROM spending"
+    ).fetchone()
+    no_billing, no_billing_huge = con.execute(
+        f"""SELECT count(*), count(*) FILTER (WHERE TOTAL_PAID >= 1e9)
+            FROM spending WHERE NOT ({HAS_BILLING})"""
+    ).fetchone()
+    paid, lines, negative, negative_paid = con.execute(
+        f"""SELECT sum(TOTAL_PAID), sum(TOTAL_CLAIM_LINES),
+                   count(*) FILTER (WHERE TOTAL_PAID < 0),
+                   coalesce(sum(TOTAL_PAID) FILTER (WHERE TOTAL_PAID < 0), 0)
+            FROM spending WHERE {HAS_BILLING}"""
     ).fetchone()
     by_year = con.execute(
-        """SELECT left(CLAIM_FROM_MONTH, 4) AS y, count(*), sum(TOTAL_PAID)
-           FROM spending GROUP BY y ORDER BY y"""
+        f"""SELECT left(CLAIM_FROM_MONTH, 4) AS y, count(*), sum(TOTAL_PAID)
+            FROM spending WHERE {HAS_BILLING} GROUP BY y ORDER BY y"""
     ).fetchall()
-    return {"rows": rows, "first": first, "last": last, "paid": paid, "lines": lines, "by_year": by_year}
+    return {
+        "rows": rows, "first": first, "last": last,
+        "no_billing": no_billing, "no_billing_huge": no_billing_huge,
+        "paid": paid or 0, "lines": lines or 0,
+        "negative": negative, "negative_paid": negative_paid,
+        "by_year": by_year,
+    }
 
 
 def provider_ids(con: duckdb.DuckDBPyConnection) -> list[tuple[str, str, float, int]]:
-    """One row per (role, provider ID): role, ID, money paid, claim lines."""
+    """One row per (role, provider ID): role, ID, money paid, claim lines.
+
+    Only rows with a billing provider (see HAS_BILLING).
+    """
     return con.execute(
-        """SELECT 'billing', BILLING_PROVIDER_NPI_NUM, sum(TOTAL_PAID), sum(TOTAL_CLAIM_LINES)
-             FROM spending GROUP BY 2
-           UNION ALL
-           SELECT 'servicing', SERVICING_PROVIDER_NPI_NUM, sum(TOTAL_PAID), sum(TOTAL_CLAIM_LINES)
-             FROM spending GROUP BY 2"""
+        f"""SELECT 'billing', BILLING_PROVIDER_NPI_NUM, sum(TOTAL_PAID), sum(TOTAL_CLAIM_LINES)
+              FROM spending WHERE {HAS_BILLING} GROUP BY 2
+            UNION ALL
+            SELECT 'servicing', SERVICING_PROVIDER_NPI_NUM, sum(TOTAL_PAID), sum(TOTAL_CLAIM_LINES)
+              FROM spending WHERE {HAS_BILLING} GROUP BY 2"""
     ).fetchall()
 
 
@@ -242,7 +266,12 @@ def render(totals, id_counts, nppes, leie, leie_spend, parquet: Path) -> str:
         "## HHS Medicaid Provider Spending",
         "",
         f"- {totals['rows']:,} rows, months {totals['first']} to {totals['last']}",
-        f"- {usd(float(totals['paid']))} paid, {int(totals['lines']):,} claim lines",
+        f"- **{totals['no_billing']:,} rows ({pct(totals['no_billing'], totals['rows'])}) have no billing "
+        f"provider** and are left out of every money figure below. {totals['no_billing_huge']:,} of them "
+        "claim $1 billion or more each, clearly errors in the published file.",
+        f"- The rest: {usd(float(totals['paid']))} paid, {int(totals['lines']):,} claim lines",
+        f"- {totals['negative']:,} rows have a negative amount ({usd(float(totals['negative_paid']))} in all), "
+        "probably adjustments",
         "",
         "| Year | Rows | Paid |",
         "|---|---:|---:|",
@@ -252,7 +281,7 @@ def render(totals, id_counts, nppes, leie, leie_spend, parquet: Path) -> str:
         "",
         "## Provider IDs and NPPES",
         "",
-        "Share of money is of all money paid in the file.",
+        "Rows with a billing provider only. Share of money is of the money paid in those rows.",
         "",
         "| | Billing | Servicing |",
         "|---|---:|---:|",
@@ -264,8 +293,7 @@ def render(totals, id_counts, nppes, leie, leie_spend, parquet: Path) -> str:
         out.append(f"| {label} | {fb} | {fs} |")
 
     row("Distinct IDs", f"{b.ids:,}", f"{s.ids:,}")
-    row("Missing ID", f"{b.missing_ids:,} ({pct(b.missing_paid, b.paid)} of money)",
-        f"{s.missing_ids:,} ({pct(s.missing_paid, s.paid)} of money)")
+    row("No servicing provider", "", f"{pct(s.missing_paid, s.paid)} of money")
     row("Not a valid NPI", f"{b.invalid_ids:,} ({pct(b.invalid_paid, b.paid)} of money)",
         f"{s.invalid_ids:,} ({pct(s.invalid_paid, s.paid)} of money)")
     row("Valid NPIs", f"{nb.get('npis', 0):,}", f"{ns.get('npis', 0):,}")

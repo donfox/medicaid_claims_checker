@@ -46,6 +46,8 @@ def spending(tmp_path):
             (A, B, "99214", "2020-06", 15, 15, 500.0),
             (B, None, "99213", "2020-07", 12, 12, 200.0),
             ("M961997600", "0000000000", "T1019", "2024-12", 11, 40, 300.0),
+            (None, A, "20", "2018-06", 915, 8403, 7469333333258.64),  # error row: no billing
+            (B, B, "99213", "2021-03", 11, 11, -50.0),                   # adjustment
         ],
     )
     con.execute(f"COPY t TO '{path}' (FORMAT parquet)")
@@ -55,18 +57,21 @@ def spending(tmp_path):
 def test_spending_totals_and_ids(spending):
     con = coverage.open_spending(spending)
     totals = coverage.spending_totals(con)
-    assert totals["rows"] == 4
-    assert (totals["first"], totals["last"]) == ("2019-01", "2024-12")
-    assert totals["paid"] == 2000.0
-    assert [y for y, _, _ in totals["by_year"]] == ["2019", "2020", "2024"]
+    assert totals["rows"] == 6
+    assert (totals["first"], totals["last"]) == ("2018-06", "2024-12")
+    assert totals["no_billing"] == 1 and totals["no_billing_huge"] == 1
+    assert totals["paid"] == 1950.0  # the error row is left out
+    assert totals["negative"] == 1 and totals["negative_paid"] == -50.0
+    assert [y for y, _, _ in totals["by_year"]] == ["2019", "2020", "2021", "2024"]
 
     counts, valid = coverage.split_ids(coverage.provider_ids(con))
     assert counts["billing"].ids == 3
+    assert counts["billing"].missing_ids == 0
     assert counts["billing"].invalid_ids == 1
     assert counts["billing"].invalid_paid == 300.0
     assert counts["servicing"].missing_ids == 1
     assert counts["servicing"].invalid_ids == 1
-    assert sorted((r, n) for r, n, _, _ in valid) == [
+    assert sorted((r, n) for r, n, _, _ in valid) == [  # A as servicing only from billed rows
         ("billing", A), ("billing", B), ("servicing", A), ("servicing", B)
     ]
 

@@ -211,6 +211,23 @@ defmodule MedicaidClaimsCheckerWeb.RuleLive.SaveRuleTest do
     assert html =~ "Stop THEN review"
   end
 
+  test "clicking a rule's name in the list shows it in the Create / Edit form", %{conn: conn} do
+    {_view, _html} = submit(conn, "Clickable", @text)
+
+    {:ok, view, html} = live(conn, ~p"/rules")
+    assert html =~ ~s(id="catalog-click-hint")
+
+    id = entry("Clickable").id
+
+    html =
+      view
+      |> element(~s(#catalog-entry-#{id} button[title="Show this rule in the Create / Edit Rule form"]))
+      |> render_click()
+
+    assert html =~ "Editing BA Rule"
+    assert html =~ "financial.claim_amount &gt; 2000"
+  end
+
   test "adding, changing, switching off and removing a rule are each audited", %{conn: conn} do
     import Ecto.Query
     alias MedicaidClaimsChecker.Audit.Event

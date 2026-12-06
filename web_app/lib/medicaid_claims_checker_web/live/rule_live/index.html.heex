@@ -166,8 +166,8 @@
       </div>
       <p class="mt-1 text-sm text-gray-800">Default rules are built in and always on. Rules added by your team (BA rules) can be turned on or off, or retired; active ones are applied to every claim batch.</p>
 
-      <details class="mt-4 group/form">
-        <summary class="px-3 py-2 bg-gray-50 border border-gray-200 rounded-md text-sm font-semibold text-gray-800 cursor-pointer select-none flex items-center gap-2">
+      <details id="rule-form-details" class="mt-4 group/form">
+        <summary id="rule-form-summary" class="px-3 py-2 bg-gray-50 border border-gray-200 rounded-md text-sm font-semibold text-gray-800 cursor-pointer select-none flex items-center gap-2">
           <svg aria-hidden="true" class="w-4 h-4 text-blue-700 transition-transform group-open/form:rotate-90" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
           </svg>
@@ -389,6 +389,11 @@
         </div>
       </div>
 
+      <p id="catalog-click-hint" class="mt-4 text-sm text-gray-800">
+        Click a rule's name to show it in the <span class="font-semibold">Create / Edit Rule</span> form above.
+        BA rules can be changed there; default rules and ML models are shown read-only.
+      </p>
+
       <%= for {type_key, label, color, badge_class, count} <- [
         {"BA Rule", "BA Rules", "blue", "bg-blue-100 text-blue-800", counts.ba},
         {"Default Rule", "Default Rules", "indigo", "bg-indigo-100 text-indigo-800", counts.default},
@@ -423,9 +428,16 @@
                     id={"catalog-entry-#{entry.id}"}
                     class={"p-3 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 #{if @selected_catalog_rule_id == entry.id, do: "bg-blue-50", else: ""}"}
                   >
-                    <button type="button" phx-click="select_catalog_rule" phx-value-id={entry.id} class="text-left w-full">
+                    <%!-- Opens the closed Create / Edit Rule section and moves focus to its heading, so the click visibly does something.
+                         Not to the name box: LiveView won't update a field that has focus, so it would stay empty. --%>
+                    <button
+                      type="button"
+                      phx-click={JS.push("select_catalog_rule", value: %{id: to_string(entry.id)}) |> JS.set_attribute({"open", "true"}, to: "#rule-form-details") |> JS.focus(to: "#rule-form-summary")}
+                      title="Show this rule in the Create / Edit Rule form"
+                      class="group/name text-left w-full cursor-pointer"
+                    >
                       <div class="flex items-center gap-1.5 flex-wrap">
-                        <p class="text-sm font-semibold text-gray-900"><%= entry.name %></p>
+                        <p class="text-sm font-semibold text-blue-800 group-hover/name:underline"><%= entry.name %></p>
                         <!-- Status -->
                         <%= if entry.entry_type == "Default Rule" and entry.status != "Not connected" do %>
                           <span class="px-1.5 py-0.5 text-[10px] bg-green-100 text-green-900 rounded font-medium">Always On</span>

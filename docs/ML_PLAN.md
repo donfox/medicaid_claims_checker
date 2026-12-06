@@ -253,9 +253,9 @@ Python reads `nppes_providers` straight from Postgres for peer groups, so nothin
 
 ### Phase 1: data in place
 
-- A download script for the HHS Medicaid spending file, saving into `ml_service/data/`, outside git. Python reads the LEIE from `leie_exclusions`, not from its own copy.
+- A download script for the HHS Medicaid spending file, saving into `ml_service/data/`, outside git. Python reads the LEIE from `leie_exclusions`, not from its own copy. **Built 2026-12-05:** `uv run claims-ml-download` in `ml_service/` (see its [README](../ml_service/README.md)). The dataset is available again: the 2026-02-09 release, as one 3.07 GB Parquet file (also 3.76 GB zipped CSV or 11.6 GB CSV), 2018-01 to 2024-12, with columns `BILLING_PROVIDER_NPI_NUM`, `SERVICING_PROVIDER_NPI_NUM`, `HCPCS_CODE`, `CLAIM_FROM_MONTH`, `TOTAL_PATIENTS`, `TOTAL_CLAIM_LINES`, `TOTAL_PAID`. Some provider IDs are not NPIs (for example `0000000000` or IDs starting `M`).
 - The `leie_exclusions` table and its monthly importer (see [Decisions on the database](#decisions-on-the-database)). **Done 2026-12-02:** the web app loads OIG's full list monthly (Admin page, LEIE panel; `mix leie.import` by hand). The November 2026 list has 84,198 rows. Only 9,022 (11%) carry an NPI. All 8,844 distinct NPIs are in `nppes_providers`, and 7,891 of them are still active there, so the NPPES check passes their claims.
-- A script that joins them to `nppes_providers` by NPI and reports coverage: how many billing providers in the spending data match NPPES, and how many LEIE entries have a usable NPI.
+- A script that joins them to `nppes_providers` by NPI and reports coverage: how many billing providers in the spending data match NPPES, and how many LEIE entries have a usable NPI. **Built 2026-12-05:** `uv run claims-ml-coverage`; it also counts LEIE providers paid before their exclusion (Phase 5 labels).
 
 **Done when:** you have reviewed the coverage report.
 

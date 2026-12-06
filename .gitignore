@@ -57,3 +57,11 @@ web_app/config/dev.secret.exs
 
 # Large-batch X12 test zips (use case Z7) — regenerate with test_data/tools/generate.exs --large N
 test_data/zip_files/over_15000_claims/
+
+# ── Python (ml_service/) ────────────────────────
+# Downloaded data and reports, and trained models: never in git
+ml_service/data/
+ml_service/artifacts/
+ml_service/.venv/
+__pycache__/
+.pytest_cache/

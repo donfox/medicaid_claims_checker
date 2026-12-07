@@ -46,6 +46,7 @@ The database test is skipped if that database is not reachable.
 | Command | What it does |
 |---|---|
 | `uv run claims-ml-features [--year 2023]` | One row per billing provider for the year: its peer group (NPPES specialty in its state, or nationwide when the state has fewer than 30), whether it is assessed and if not why, and the features (patients, lines per patient, price vs peers, busiest month vs typical, top-level office visits, distinct codes, top-code share, tenure). Writes `data/features/billing-<year>.parquet` and `data/reports/features-<year>.md`. About 80 s. Default 2023: 2024 is preliminary. |
+| `uv run claims-ml-baseline [--year 2023]` | The percentile baseline: each feature ranked within the provider's peer group, a score (mean of the two highest percentiles, size counted once) and the reasons at or above the 95th percentile. Reads the features file; writes `data/features/baseline-<year>.parquet` and `data/reports/baseline-<year>.md`. About 1 s. |
 
 The features and their limits are described at the top of
 `src/claims_ml/features/billing.py`.
@@ -62,7 +63,7 @@ ml_service/
 ├── pyproject.toml, uv.lock, .python-version
 ├── src/claims_ml/
 │   ├── data/          download.py, coverage.py, db.py
-│   └── features/      billing.py
+│   └── features/      billing.py, baseline.py
 ├── tests/
 └── data/              downloads and reports (out of git)
 ```

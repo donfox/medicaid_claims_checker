@@ -270,6 +270,8 @@ Python reads `nppes_providers` straight from Postgres for peer groups, so nothin
    - number of distinct procedure codes
    - the share billed in the provider's top procedure code
    - tenure
+
+   **Built 2026-12-07:** `uv run claims-ml-features --year 2023` in `ml_service/`. A provider is a billing NPI; its peer group is its NPPES specialty in its state, or nationwide when the state has fewer than 30 assessed providers. In 2023, 278,351 of 359,578 billing providers are assessed (98.5% of the money); the rest are too small (under 100 claim lines or 3 months), paid nothing, have no specialty in NPPES or too few peers. Data limits found: HHS leaves out rows with fewer than 12 patients, so most providers show no 99205/99215 at all; and 14% of provider-and-code pairs are paid $0, so prices are compared only on codes whose peer median is at least $1 a line.
 2. **Baseline:** each feature as a percentile within the peer group. This is fully explainable ("99th percentile among family practice providers in Florida").
 3. **Model:** an Isolation Forest (scikit-learn), one per peer group, or one with peer-relative features. Its random seed is fixed, so the same data always gives the same model.
 4. **Evaluation**, written up in a report:

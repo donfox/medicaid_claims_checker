@@ -1,0 +1,120 @@
+from datetime import date
+
+import duckdb
+import pytest
+
+from claims_ml.data import coverage
+from claims_ml.features import billing
+
+
+def with_check_digit(base9: str) -> str:
+    return next(base9 + d for d in "0123456789" if coverage.npi_valid(base9 + d))
+
+
+# Seven valid NPIs, plus one that is not an NPI.
+F1, F2, F3, G1, U1, NOT_IN_NPPES, SMALL = (with_check_digit(f"1{i:08d}") for i in range(1, 8))
+
+NPPES = {
+    F1: (1, "T", "FL", date(2013, 12, 31)),
+    F2: (1, "T", "FL", date(2020, 1, 1)),
+    F3: (1, "T", "FL", date(2020, 1, 1)),
+    G1: (1, "T", "GA", date(2020, 1, 1)),  # alone in GA: falls back to "T US"
+    U1: (1, "U", "FL", date(2020, 1, 1)),  # only provider with taxonomy U
+    SMALL: (1, "T", "FL", date(2020, 1, 1)),
+}
+
+
+def lookup(npis):
+    return [(n, *NPPES[n]) for n in npis if n in NPPES]
+
+
+def rows():
+    out = []
+
+    def add(npi, code, month, lines, price, patients=12):
+        out.append((npi, npi, code, f"2023-{month:02d}", patients, lines, lines * price))
+
+    # Typical peers: 99213 at $50, add-on code X at $0.10 (too cheap to price).
+    for npi in (F2, F3, G1):
+        for m in (1, 2, 3):
+            add(npi, "99213", m, 10, 50.0)
+            add(npi, "X", m, 10, 0.10)
+    # F1: twice the peer price on 99213, a busy March, a third of visits at the top level.
+    add(F1, "99213", 1, 10, 100.0)
+    add(F1, "99213", 2, 10, 100.0)
+    add(F1, "99213", 3, 30, 100.0)
+    add(F1, "99215", 3, 25, 150.0)
+    add(F1, "X", 1, 10, 500.0)  # would be a 5,000x price if X were priced
+    for npi in (U1, NOT_IN_NPPES):
+        for m in (1, 2, 3):
+            add(npi, "99213", m, 10, 50.0)
+    add(SMALL, "99213", 1, 5, 50.0)
+    add(SMALL, "99213", 2, 4, 50.0)
+    add("M961997600", "99213", 1, 50, 50.0)
+    add(F2, "99213", 1, 10, 50.0)  # a second row in the same month: summed
+    out.append((F1, F1, "99213", "2022-06", 12, 999, 1.0))  # other year: ignored
+    return out
+
+
+@pytest.fixture
+def con(tmp_path, monkeypatch):
+    monkeypatch.setattr(billing, "MIN_PEERS", 3)
+    monkeypatch.setattr(billing, "MIN_LINES", 10)
+    monkeypatch.setattr(billing, "MIN_MONTHS", 2)
+    monkeypatch.setattr(billing, "MIN_CODE_PEERS", 3)
+    monkeypatch.setattr(billing, "MIN_VISIT_LINES", 20)
+    path = tmp_path / "spending.parquet"
+    c = duckdb.connect()
+    c.execute(
+        """CREATE TABLE t (BILLING_PROVIDER_NPI_NUM VARCHAR, SERVICING_PROVIDER_NPI_NUM VARCHAR,
+                          HCPCS_CODE VARCHAR, CLAIM_FROM_MONTH VARCHAR, TOTAL_PATIENTS BIGINT,
+                          TOTAL_CLAIM_LINES BIGINT, TOTAL_PAID DOUBLE)"""
+    )
+    c.executemany("INSERT INTO t VALUES (?, ?, ?, ?, ?, ?, ?)", rows())
+    c.execute(f"COPY t TO '{path}' (FORMAT parquet)")
+    con = coverage.open_spending(path)
+    billing.build(con, 2023, lookup)
+    return con
+
+
+def feature_rows(con):
+    cols = [d[0] for d in con.execute("SELECT * FROM features").description]
+    return {r[0]: dict(zip(cols, r)) for r in con.execute("SELECT * FROM features").fetchall()}
+
+
+def test_assessment_and_peer_groups(con):
+    f = feature_rows(con)
+    assert len(f) == 8  # every provider in the year gets a row
+    assert f[F1]["peer_group"] == "T FL" and f[F1]["not_assessed"] is None
+    assert f[G1]["peer_group"] == "T US"
+    assert f[U1]["not_assessed"] == "fewer than 3 peers" and f[U1]["peer_group"] is None
+    assert f[NOT_IN_NPPES]["not_assessed"] == "not in NPPES"
+    assert f["M961997600"]["not_assessed"] == "not a valid NPI"
+    assert f[SMALL]["not_assessed"] == "fewer than 10 claim lines"
+
+
+def test_feature_values(con):
+    f1 = feature_rows(con)[F1]
+    assert f1["year"] == 2023 and f1["lines"] == 85  # 2022 row left out
+    # Only 99213 is priced (X's median is under $1; 99215 has one biller):
+    # F1 paid $100 a line where FL peers' median is $50.
+    assert f1["paid_vs_peers"] == pytest.approx(2.0)
+    assert f1["priced_lines"] == 50
+    assert f1["top_level_visit_share"] == pytest.approx(25 / 75)
+    assert f1["peak_month_ratio"] == pytest.approx(55 / 20)  # March vs median month
+    assert f1["distinct_codes"] == 3
+    assert f1["top_code_share"] == pytest.approx(50 / 85)
+    assert f1["tenure_years"] == pytest.approx(10.0, abs=0.01)
+    assert f1["lines_per_patient"] == pytest.approx(85 / 60)
+
+
+def test_us_group_prices_from_all_states(con):
+    # G1 is priced against every assessed T provider (F1, F2, F3, G1), median $50.
+    assert feature_rows(con)[G1]["paid_vs_peers"] == pytest.approx(1.0)
+
+
+def test_report_names_no_provider(con, tmp_path):
+    text = billing.render(con, 2023, tmp_path / "billing-2023.parquet")
+    for npi in (F1, F2, F3, G1, U1, NOT_IN_NPPES, SMALL):
+        assert npi not in text
+    assert "fewer than 3 peers" in text

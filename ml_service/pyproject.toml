@@ -12,6 +12,7 @@ dependencies = [
 [project.scripts]
 claims-ml-download = "claims_ml.data.download:main"
 claims-ml-coverage = "claims_ml.data.coverage:main"
+claims-ml-features = "claims_ml.features.billing:main"
 
 [build-system]
 requires = ["uv_build>=0.11.23,<0.12.0"]

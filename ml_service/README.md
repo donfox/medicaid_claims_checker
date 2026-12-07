@@ -4,7 +4,8 @@ The Python part of Medicaid Claims Checker: training the planned ML Models
 and, later, the scoring service the rules engine calls. The plan, its phases
 and its guardrails are in [ML_PLAN.md](../docs/ML_PLAN.md).
 
-**Status:** ML Phase 1 (data in place), started 2026-12-05. There is no
+**Status:** ML Phase 1 (data in place) done 2026-12-05; Phase 2
+(BillingPatternAnomalyModel) started 2026-12-07 with its features. There is no
 scoring service yet, so `scripts/start.sh` does not start anything here.
 
 ## Setup
@@ -40,6 +41,15 @@ The database test is skipped if that database is not reachable.
 | `uv run claims-ml-download --yes` | Downloads it to `data/medicaid-provider-spending.parquet`, resuming if interrupted, checks the size, and writes a `.json` manifest beside it (source, release, size, SHA-256, date). |
 | `uv run claims-ml-coverage` | The coverage report: how many spending-data provider IDs are valid NPIs and are in `nppes_providers`, and how many LEIE entries can be joined and appear in the spending data before their exclusion. Writes `data/reports/coverage-<date>.md`. Counts and totals only; it names no provider. |
 
+## Phase 2: BillingPatternAnomalyModel
+
+| Command | What it does |
+|---|---|
+| `uv run claims-ml-features [--year 2023]` | One row per billing provider for the year: its peer group (NPPES specialty in its state, or nationwide when the state has fewer than 30), whether it is assessed and if not why, and the features (patients, lines per patient, price vs peers, busiest month vs typical, top-level office visits, distinct codes, top-code share, tenure). Writes `data/features/billing-<year>.parquet` and `data/reports/features-<year>.md`. About 80 s. Default 2023: 2024 is preliminary. |
+
+The features and their limits are described at the top of
+`src/claims_ml/features/billing.py`.
+
 The LEIE is not downloaded here: the web app loads it into `leie_exclusions`
 monthly, and this code reads that table.
 
@@ -51,12 +61,13 @@ monthly, and this code reads that table.
 ml_service/
 ├── pyproject.toml, uv.lock, .python-version
 ├── src/claims_ml/
-│   └── data/          download.py, coverage.py, db.py
+│   ├── data/          download.py, coverage.py, db.py
+│   └── features/      billing.py
 ├── tests/
 └── data/              downloads and reports (out of git)
 ```
 
-Later phases add `features/`, `models/`, `training/`, `service/` and `llm/`
+Later phases add `models/`, `training/`, `service/` and `llm/`
 under `src/claims_ml/`, as laid out in
 [ML_PLAN.md](../docs/ML_PLAN.md#where-things-live).
 

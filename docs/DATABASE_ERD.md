@@ -328,7 +328,7 @@ are listed with status `Not connected` and never run. ML Models have none.
   uploaded again, and its row moves to the new batch.
 - **`rule_catalogue`**: the registry of every rule entry (Default Rule, BA
   Rule, ML Model) with its description, status (Active, Inactive, Retired, or
-  Not connected for an ML Model with no scoring service yet) and what may be
+  Not connected for an ML Model not yet trained and connected) and what may be
   done with it (`editable`, `removable`). `redundant` marks a BA Rule the
   redundancy check found to duplicate or be covered by another rule;
   `db_access` marks an entry that needs a database query, which the DSL can't

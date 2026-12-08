@@ -6,7 +6,7 @@ Edition 2's rule applies throughout: **a model score is evidence for a business 
 
 ## Why trained models first
 
-The catalogue lists ten ML Models (see [The ML Models](#the-ml-models) below), all marked *Not connected* because no scoring service exists. They describe classic machine learning: functions whose limits and weights are learned from data, then frozen and versioned. A large language model (LLM) can't do that, because it sees one claim at a time and has never seen our data. So the plan builds trained models. No LLM scores or judges claims; an LLM is optional and limited to helping BAs (see [The optional LLM step](#the-optional-llm-step)).
+The catalogue lists ten ML Models (see [The ML Models](#the-ml-models) below), all marked *Not connected* because none is trained and connected yet. They describe classic machine learning: functions whose limits and weights are learned from data, then frozen and versioned. A large language model (LLM) can't do that, because it sees one claim at a time and has never seen our data. So the plan builds trained models. No LLM scores or judges claims; an LLM is optional and limited to helping BAs (see [The optional LLM step](#the-optional-llm-step)).
 
 | Catalogue entry | Approach | In this plan |
 |---|---|---|
@@ -58,7 +58,7 @@ These came up as ML ideas but follow fixed published tables or simple thresholds
 
 ## Why Python
 
-Decided 2026-11-20. Training and the scoring service are written in Python; the rules engine calls the service through `ML_SCORER_URL` as it does now, and the web app stays as it is.
+Decided 2026-11-20: the ML Models are trained in Python. **Revised 2026-12-07: Python is used only for training.** The rules engine evaluates every claim, its ML part included: training writes each provider's score and reasons to the database, the web app looks them up for each claim, and the engine combines them with the rule results ([Phase 3](#phase-3-scores-in-the-engine)). There is no Python scoring service; the 2026-11-20 plan had one, called by the engine through `ML_SCORER_URL`.
 
 Python was compared with the two languages already in the app, against what these ten models need:
 
@@ -71,31 +71,33 @@ Python was compared with the two languages already in the app, against what thes
 | Per-claim reasons, the `top_factors` a BA sees | SHAP, the standard method | No equivalent | No equivalent |
 | Data files of several GB | Polars, DuckDB | Explorer (built on Polars) | Weak |
 | ML principles shown in a familiar form | scikit-learn, as in most courses and texts | Less familiar | Unfamiliar |
-| No new language or service | Adds both | Yes | Yes |
+| No new language or service | Adds a language, for training only (no running service since 2026-12-07) | Yes | Yes |
 | An optional LLM step | Every SDK and local-model tool | Plain HTTP works | Plain HTTP works |
 
 **The deciding reasons:** the algorithms the plan names exist in Python and are mature, and SHAP gives the per-claim reasons that Edition 2 depends on (a BA has to see why a claim scored high). Neither Elixir nor Haskell has an equivalent today. Haskell would mean writing the algorithms from scratch; Elixir was the credible alternative, keeping the app to two languages at the cost of simpler models and hand-written explanations.
 
-**The cost** is a third service to start, test and run (`scripts/start.sh` and the test scripts start it too). It is accepted because the same service would also host an LLM step if one is added (kept apart inside it; see [The optional LLM step](#the-optional-llm-step)), and because Python is the language the developer knows best.
+**The cost** is a third language, used offline: training runs on the development Mac when a model is retrained, and nothing in Python runs while the app serves users, so `scripts/start.sh` still starts two services. It is accepted because Python is the language the developer knows best. (Until 2026-12-07 the cost was also a third running service, the scoring service.)
 
 All the libraries above are open source, in line with the decision to avoid commercial services for now.
 
 ## Terms used
 
 - **Feature**: one measured fact about a provider, such as services per patient.
-- **Peer group**: providers with the same specialty (NPPES taxonomy) in the same state.
+- **Peer group**: providers with the same specialty (NPPES taxonomy, people and organisations apart) in the same state, or nationwide when a state has too few.
 - **Label**: a known outcome used to train a supervised model, here "excluded on the LEIE".
 - **Model card**: a short report on a model version: its data, its features, its results and its known limits.
 
 ## What is already in place
 
-- **The engine's scorer contract** (see [The Engine's Scorer Contract](#the-engines-scorer-contract)) fits a trained model well. It carries a model ID and version, a 0–1 risk score, a confidence value and top factors (the reasons).
+- **The engine's ML result types** (see [The Engine's Scorer Contract](#the-engines-scorer-contract)) fit a trained model well: a model ID and version, a 0–1 risk score, a confidence value and top factors (the reasons). Since 2026-12-07 they arrive with the claim instead of from an HTTP call ([Phase 3](#phase-3-scores-in-the-engine)).
 - **The NPPES table** (`nppes_providers`, about 9.9 million providers) provides `taxonomy` (specialty), `state` and `enumeration_date` (the date the NPI was issued, used as provider tenure).
 - **Python 3.11 and `uv`** are installed on the development Mac.
 
 ## The Engine's Scorer Contract
 
-How the rules engine talks to an ML scorer today, and the engine issues to settle before the Python service is built. Collected during the October 2026 review of the rules engine.
+How the rules engine talks to an ML scorer today. Collected during the October 2026 review of the rules engine.
+
+**Since 2026-12-07 the plan no longer uses this HTTP path:** no Python service is called, and ML scores reach the engine with each claim ([Phase 3](#phase-3-scores-in-the-engine)). The section is kept because the result types, `PolicyCombiner` and several of the issues below carry over; the list says which.
 
 ### Current state
 
@@ -151,7 +153,7 @@ Before sending, the engine removes these fields from the claim JSON:
 
 ### Which scorer comes first
 
-The first scorer will serve the **trained ML Models** in this plan: fixed, versioned functions built here from public provider data. The current contract was designed for that kind of model (a model ID and version, a 0–1 score and top factors), so it fits them well. One point still applies: an anomaly score is not a probability, so it has to be mapped to the bands deliberately ([Phase 3](#phase-3-scoring-service-and-engine-wiring)).
+The **trained ML Models** in this plan come first: fixed, versioned functions built here from public provider data. The engine's result types were designed for that kind of model (a model ID and version, a 0–1 score and top factors), so they fit well, whether the score comes from an HTTP scorer or, as planned since 2026-12-07, with the claim. One point still applies: an anomaly score is not a probability, so it has to be mapped to the bands deliberately ([Phase 3](#phase-3-scores-in-the-engine)).
 
 No LLM will score claims (decided 2026-12-07; see [The optional LLM step](#the-optional-llm-step)), so the contract only has to serve trained models. The notes below are kept in case an LLM scorer is ever reconsidered; it would raise three points:
 
@@ -159,7 +161,10 @@ No LLM will score claims (decided 2026-12-07; see [The optional LLM step](#the-o
 - **The useful output is the explanation.** The contract has no free-text field, only `top_factors`. Under Edition 2 the LLM's reasons are the evidence a BA needs, so the contract probably needs a rationale field.
 - **Categories may fit better than a score.** For example *no concern / worth a look / needs review*. `MediumRisk` is not produced by the rules (see item 6); since 2026-11-25 the engine's `RiskLevel` type no longer has it, but the web app still displays and sorts it, so "worth a look" could bring it back by adding the constructor.
 
-### Issues to resolve before building the Python service
+### Engine issues on the ML path
+
+Since 2026-12-07 (no Python service; scores arrive with the claim), these carry over to [Phase 3](#phase-3-scores-in-the-engine): **#3** (neutral when there is no score), **#5** (range and status checks; `confidence` unused), **#6** (recommendations, not outcomes), **#7** (missing data), **#9** (*not assessed* never looks clean) and **#11** (thresholds in reason codes). **#1, #2 and #4** concern calling a scorer over HTTP and no longer apply; **#8** applies to `/api/evaluate` only; **#10** is settled: the app stays two running services.
+
 
 1. **A local Python service is refused.** `validateMlScorerUrl` requires `https://` and blocks any host containing `localhost`, so a development service at `http://localhost:8000` is rejected with only a log warning. It needs a development setting that is clearly separate from production. The same check also wrongly blocks any host starting with `fd` (for example `fd-scorer.example.com`) and does not block the `172.16.0.0/12` private range.
 2. **The default timeout is too short.** 120 ms is unlikely to be enough for a Python model service, especially for the first request after it starts.
@@ -184,7 +189,7 @@ No LLM will score claims (decided 2026-12-07; see [The optional LLM step](#the-o
 9. **Fixed 2026-11-17 (33e2ccb):** a timed-out claim now carries `"reason": "timeout"` and the web app stores it as *not assessed*, never clean. Keep this when scorer calls join the batch path: a scorer timeout is *not assessed*, never a low score. The original note follows.
 
    **A timed-out claim would look like a clean claim.** When a claim exceeds the 30 s per-claim limit, `/api/batch-evaluate` returns `{"claimIndex": i, "error": ...}` with no `report`. The web app reads the missing report as an empty one and stores the file as evaluated, which displays as `LowRisk` with no rules matched or not checked. No claim is known to have come near 30 s, so this is not fixed. A per-claim scorer call in the batch path would make timeouts more likely; if that is added, fix this first, and report a scorer timeout as not assessed, never as a low score.
-10. **Update the architecture wording.** The docs describe the system as two services. When the Python service is added, revise the System Summary in `docs/ARCHITECTURE.md` (and the README if it describes the layout): three services in three languages, with the Python service called by the engine through `ML_SCORER_URL`, not by the web app. Do not call it "microservices" (see [Design Choices](ARCHITECTURE.md#design-choices), decided 2026-11-29); "polyglot" fits.
+10. **Settled 2026-12-07: no Python service, so the app stays two running services;** ARCHITECTURE and the README now say Python only trains. The original note: **Update the architecture wording.** The docs describe the system as two services. When the Python service is added, revise the System Summary in `docs/ARCHITECTURE.md` (and the README if it describes the layout): three services in three languages, with the Python service called by the engine through `ML_SCORER_URL`, not by the web app. Do not call it "microservices" (see [Design Choices](ARCHITECTURE.md#design-choices), decided 2026-11-29); "polyglot" fits.
 11. **ML reason codes assume the default thresholds.** `PolicyCombiner.showThreshold` turns a threshold into a reason-code suffix by matching the three default values (0.35 → `0_35`, 0.80 → `0_80`, 0.93 → `0_93`); any other value becomes `custom`. Once thresholds are tuned for a trained model, codes such as `ML:risk_lt_custom` would no longer say which threshold applied. Format the actual value instead. Found in the April 2026 code review.
 
 ## Data
@@ -224,8 +229,8 @@ The raw HHS Medicaid Provider Spending data (several GB, exact size confirmed be
 | Table | Phase | Written by | Read by | Holds |
 |---|---|---|---|---|
 | `leie_exclusions` | 1 (built) | The web app's monthly importer, like the NPPES refresh (~84,000 rows, 11 MB; OIG updates it monthly) | ExcludedProvider rule; Python training | One row per OIG entry: name or business, NPI where recorded, date of birth, address, exclusion type and date, reinstatement and waiver dates, `removed_on` once OIG stops listing it, and `matched_npi` (a name-and-state match to NPPES, for entries without an NPI) |
-| `ml_model_versions` | 2 | Python training | Scoring service; web app | One row per trained version: model name (the catalogue name), version, data years, test results, model card link, status `candidate`, `active` or `retired` |
-| `ml_provider_scores` | 3 | Python training | Scoring service | One row per provider per model version (~1 million per version): NPI, score, top reasons, peer group, or *not assessed* with the reason |
+| `ml_model_versions` | 2 | Python training | Web app | One row per trained version: model name (the catalogue name), version, data years, test results, model card link, status `candidate`, `active` or `retired` |
+| `ml_provider_scores` | 3 | Python training | Web app, for each claim's billing provider | One row per provider per model version (~1 million per version): NPI, score, top reasons, peer group, or *not assessed* with the reason |
 | `claim_ml_results` | 3–4 | Web app, from the engine's reply | Claim page; Python (labels) | One row per claim per model: model and version, score, band, reasons, or *not assessed* |
 
 Python reads `nppes_providers` straight from Postgres for peer groups, so nothing is copied. For labels it will also read BA decisions from `claim_reviews`, which the claim review feature already writes ([CLAIM_REVIEW.md](CLAIM_REVIEW.md#tables)); models 9–10 depend on them.
@@ -239,11 +244,11 @@ Python reads `nppes_providers` straight from Postgres for peer groups, so nothin
 3. Write a `candidate` row to `ml_model_versions` and that version's rows to `ml_provider_scores`.
 4. After the model card is reviewed, mark the version `active`. Only then does scoring use it, and the catalogue entry can move from *Not connected* to *Active*.
 
-**Scoring** (each claim):
+**Scoring** (each claim; no Python runs):
 
-1. The web app sends the claims to the engine; the engine calls the Python service.
-2. The service looks up the billing provider in `ml_provider_scores` for each active version (models 1–5), and computes claim-level models (6–8) from the claim itself.
-3. The result returns through the engine to the web app, which stores it in `claim_ml_results`. A provider not in the data is stored as *not assessed*, never as low risk.
+1. Before sending a batch to the engine, the web app looks up each claim's billing provider in `ml_provider_scores` for each `active` version, as it already looks up NPPES and the LEIE.
+2. It sends each claim to the engine with those scores; a provider with no score goes as *not assessed*, never as low risk.
+3. The engine combines the scores with the rule results and returns its recommendation; the web app stores the ML part in `claim_ml_results`.
 
 **Retraining** reads final outcomes from `claim_reviews` together with `claim_ml_results` as labels. That is how the models learn from use: as a new, reviewed version, never automatically.
 
@@ -300,20 +305,23 @@ Python reads `nppes_providers` straight from Postgres for peer groups, so nothin
 
 **Done when:** you accept the model card and the top-25 review.
 
-### Phase 3: scoring service and engine wiring
+### Phase 3: scores in the engine
 
-- **A Python service** (FastAPI) that implements the existing scorer contract. For each claim it looks up the billing provider's precomputed score, adds any claim-level checks, and returns the score with the model ID, version and top factors. Providers not in the spending data are reported as *not assessed*, never as low risk.
-- **Engine items** from [the issues list](#issues-to-resolve-before-building-the-python-service), fixed first:
-  - #1: allow a local development scorer, with a setting clearly separate from production.
-  - #2: a realistic timeout.
-  - #3: a neutral stub when no scorer is set.
-  - #4: call the scorer from the batch path the app actually uses.
-  - #9: report a timed-out claim as not assessed, never as clean.
-  - #5: stricter contract checks.
+**Decided 2026-12-07: the rules engine evaluates every claim, its ML part included; Python only trains.** This replaces the planned Python scoring service (FastAPI, called through `ML_SCORER_URL`). The app stays two running services, and `ml_service/` stays offline training code.
+
+- **Training writes the scores.** Python writes each provider's score, top reasons and peer group, or *not assessed* with the reason, to `ml_provider_scores`, one set per model version.
+- **The web app looks them up.** In the batch path (`Claims.Evaluator`), beside its NPPES and LEIE lookups, it finds each claim's billing provider in `ml_provider_scores` for each `active` version and sends the result with the claim to `/api/batch-evaluate`. The engine still never reads the database.
+- **The engine decides.** It reads the scores from the request and combines them with the rule results in `PolicyCombiner`, as it combines an HTTP scorer's result today. Engine items from [the issues list](#engine-issues-on-the-ml-path), fixed first:
+  - #3: no score, or no active model, is neutral: only the rule results count.
+  - #9: a provider the model could not assess is *not assessed*, never clean or low.
+  - #5: a score outside 0–1 or an unknown status is refused, not used.
+  - #6: wording as recommendations, and one place where the recommendation is made.
   - #11: reason codes that name the actual threshold.
-- **Calibration:** the engine's bands (0.35 / 0.80 / 0.93) assume probabilities. An anomaly score isn't a probability, so either the service maps it to those bands deliberately, or the bands become per-model settings. This is decided in this phase.
+- **Calibration:** the engine's bands (0.35 / 0.80 / 0.93) assume probabilities. `ml_score` is a rank, not a probability, so either training maps it to those bands deliberately, or the bands become per-model settings. This is decided in this phase.
 - **Database:** the `ml_provider_scores` and `claim_ml_results` tables. Python uses the web app's database login for now (see [decision 3](#decisions-on-the-database)).
-- **Docs:** update ARCHITECTURE (three services) per item #10.
+- **The HTTP scorer path** (`Claims.MLClient`, `ML_SCORER_URL`, used only by `/api/evaluate`) is not needed. Whether to remove it or keep it for direct API calls is decided in this phase.
+- **Models scored at claim time.** Models 1–5 and 8 describe providers, so they are scored in advance and looked up. Models 6, 7 and 9 judge the claim itself; under this decision each is either turned into a lookup table that training writes (for example, how rare a diagnosis-and-procedure pair is), or trained in Python and applied in Haskell from exported parameters. That is decided when each is built.
+- **Docs:** ARCHITECTURE, the README and the rules engine README describe ML scores arriving with the claim.
 
 **Done when:** an uploaded batch shows ML results end to end, and all test suites pass.
 
@@ -339,7 +347,7 @@ Python reads `nppes_providers` straight from Postgres for peer groups, so nothin
 - **Every score names its model version.** A past score can always be explained by the model as it was then.
 - **No automatic learning.** Retraining is a deliberate step, with a new version and a new model card.
 - **Same input, same output.** Seeds are fixed and dependency versions pinned.
-- **No patient data.** The models use provider-level public data. The engine already strips patient and provider personal fields before calling the scorer.
+- **No patient data.** The models use provider-level public data, and scores are looked up by billing NPI: no claim or patient data reaches Python.
 - **Wording:** "unusual billing pattern", "worth review". Never "fraud" about a named provider.
 - **Measure what is missed.** A small random share of unflagged claims is reviewed too, so misses can be estimated and labels are not limited to what the rules already catch.
 
@@ -353,40 +361,39 @@ The Default Rules, BA Rules and ML Models together do not catch every anomalous 
 
 ## Where things live
 
-Decided 2026-11-20. The Python service sits at the top level beside the other two, so the tree shows three services in three languages. Each is built and tested on its own, and they talk only over HTTP.
+Decided 2026-11-20. The Python project sits at the top level beside the other two, so the tree shows three languages. Since 2026-12-07 it is training code only: two services run (the web app and the engine, talking over HTTP), and Python reaches them only through the database tables it writes.
 
 ```
 medicaid_claims_checker/
 ├── web_app/            Elixir: the web app (UI, database, uploads)
 ├── rules_engine/       Haskell: the rules engine
-├── ml_service/         Python: ML training and the scoring service
+├── ml_service/         Python: ML training (offline; writes ml_* tables)
 ├── test_data/          shared test files
 ├── docs/               shared docs; model cards in docs/models/
 └── scripts/            start, set up and test all services
 ```
 
-Inside `ml_service/`, one `uv` project with two parts that share the feature code, so training and scoring always compute features the same way:
+Inside `ml_service/`, one `uv` project:
 
 ```
 ml_service/
 ├── pyproject.toml      dependencies, pinned (uv.lock beside it)
-├── README.md           how to train, run the service and test
+├── README.md           how to download, train, evaluate and test
 ├── src/claims_ml/
 │   ├── sources/        download the HHS files; read NPPES and the LEIE from Postgres
-│   ├── features/       per-provider and per-claim features (shared)
+│   ├── features/       per-provider features
 │   ├── models/         one module per catalogue ML Model
 │   ├── training/       train, evaluate, write model cards and ml_provider_scores
-│   ├── service/        FastAPI scorer implementing the engine's v1.0 contract
 │   └── llm/            the optional LLM step, if added; never imported by the code above
 ├── tests/
 ├── data/               downloaded files (out of git)
 └── artifacts/          trained model files, by version (out of git)
 ```
 
-- Only `service/` runs alongside the app. Training runs on the development Mac when a model is retrained.
+- Nothing here runs alongside the app. Training runs on the development Mac when a model is retrained. (A `service/` scorer was planned until 2026-12-07.)
 - `artifacts/` holds trained model files; the name keeps them apart from the model code in `src/claims_ml/models/`.
 - `.gitignore` gains `ml_service/data/` and `ml_service/artifacts/`. Model cards stay in git under `docs/models/`.
-- When the service is added, `scripts/start.sh` and `scripts/test.sh` start it too, and ARCHITECTURE and the README describe three services ([issue 10](#issues-to-resolve-before-building-the-python-service)).
+- `scripts/start.sh` does not start anything here; `scripts/test.sh` may run its tests.
 
 ### The optional LLM step
 
@@ -408,11 +415,11 @@ If it is added (placement decided 2026-11-29), the LLM step lives in `ml_service
 
 The rules that keep them apart:
 
-1. **Separate packages.** LLM code lives only in `src/claims_ml/llm/`. `models/`, `training/` and the scoring path in `service/` never import it, so no ML score can depend on an LLM.
+1. **Separate packages.** LLM code lives only in `src/claims_ml/llm/`. `models/` and `training/` never import it, so no ML score can depend on an LLM.
 2. **Separate results.** LLM output is stored apart from `claim_ml_results` and never shown as a finding on a claim. Each records its model and version, and for the LLM the prompt and reply too ([Logging and audit](CLAIM_REVIEW.md#logging-and-audit), item 5), so a BA never mistakes one for the other.
 3. **Off by default.** The LLM step runs only when configured. ML scoring works the same with it switched off or failing.
 
-With these rules the LLM step can later move to its own service if needed, for example to keep the code that calls an outside model, and its API key, in a separate process.
+With these rules the LLM step can later move to a service of its own if needed, for example to keep the code that calls an outside model, and its API key, in a separate process.
 
 **Still open, decided if the LLM step starts:** where the model runs. A commercial LLM API conflicts with the decision to avoid commercial services for now. A model running locally avoids that, with weaker models. Neither use sends claim or patient data, so no HIPAA business associate agreement is needed either way.
 

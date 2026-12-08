@@ -31,11 +31,13 @@ In normal operation, the web app sends rule text plus claim payloads to the rule
   root [README](../README.md#portfolio-context)). The engine never sees X12:
   it checks JSON only.
 - **Separate services, not microservices** (decided 2026-11-29). The system is
-  two services, three once the Python scoring service exists, in different
-  languages, each built and tested on its own and talking only over HTTP and
-  JSON. "Polyglot" describes it; "microservices" does not yet, because the
-  services share one database (the web app owns every table, and the Python
-  service will read and write its `ml_*` tables there) and are started and
+  two services in different languages, each built and tested on its own and
+  talking only over HTTP and JSON, plus Python code that trains the ML Models
+  offline (decided 2026-12-07: Python only trains; the engine evaluates every
+  claim, its ML part included, from scores the web app looks up). "Polyglot"
+  describes it; "microservices" does not yet, because the services share one
+  database (the web app owns every table, and Python training writes its
+  `ml_*` tables there) and are started and
   released together by `scripts/start.sh`. The term would fit once each
   service is deployed on its own and owns its data, or reaches the database
   only through another service's API.
@@ -155,7 +157,7 @@ These are active design and implementation constraints, not future goals:
 Open items not covered elsewhere, most of them found in the April 2026 code
 reviews.
 Items already planned are elsewhere: the logging and audit plan in
-[CLAIM_REVIEW.md](CLAIM_REVIEW.md#logging-and-audit), and the [ML path's open issues](ML_PLAN.md#issues-to-resolve-before-building-the-python-service).
+[CLAIM_REVIEW.md](CLAIM_REVIEW.md#logging-and-audit), and the [ML path's open issues](ML_PLAN.md#engine-issues-on-the-ml-path).
 
 - **Most of the exclusion list can only be matched by name, and loosely.**
   The `ExcludedProvider` rule rejects a claim whose provider NPI was on the

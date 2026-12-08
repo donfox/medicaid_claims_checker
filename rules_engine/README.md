@@ -24,7 +24,7 @@ Rules engine, in Haskell. It parses claim-checking rules written in a domain-spe
 | `Claims.Evaluator` | Evaluate rules against generic JSON claim payloads, and summarise them in a report |
 | `Claims.PolicyCombiner` | Merge DSL results with ML scoring into a combined policy envelope |
 | `Claims.RedundancyChecker` | Detect redundant rules: exact duplicates, condition overlap, and subsumption |
-| `Claims.MLClient` | HTTP client for the external ML scoring service, its result types and its settings |
+| `Claims.MLClient` | HTTP client for an external ML scorer (used only by `/api/evaluate`), its result types and its settings. The ML plan no longer calls a scorer: scores will arrive with each claim ([ML_PLAN Phase 3](../docs/ML_PLAN.md#phase-3-scores-in-the-engine)) |
 | `Claims.Pipeline` | One claim evaluation end to end: rules, timeout, ML score, combined decision; and the evaluation request type |
 | `Claims.ListenConfig` | Which host, port and TLS files the server uses, from the environment |
 
@@ -131,8 +131,8 @@ When they run on different machines:
 |---|---|---|
 | `RULE_ENGINE_SECRET` | unset | Shared secret the web app sends as a Bearer token. When unset, every request except `/api/health` is refused |
 | `ENGINE_RATE_LIMIT` | `1000` | Most requests one address may make in 60 seconds, from 1 to 10,000,000. `scripts/test.sh` raises it for its own engine |
-| `ML_SCORER_URL` | unset | The ML scoring service, used only by `/api/evaluate`. It must start with `https://` and may not name a private, loopback or cloud-metadata address. When unset or refused, the engine uses a neutral stand-in score |
-| `ML_TIMEOUT_MS` | `120` | Milliseconds to wait for the scoring service |
+| `ML_SCORER_URL` | unset | An external ML scorer, used only by `/api/evaluate` (not part of the ML plan since 2026-12-07). It must start with `https://` and may not name a private, loopback or cloud-metadata address. When unset or refused, the engine uses a neutral stand-in score |
+| `ML_TIMEOUT_MS` | `120` | Milliseconds to wait for that scorer |
 | `ALLOW_ML_TEST_OVERRIDE` | unset | For tests only: `true` lets a claim's `_mlStatus: "error"` field simulate a scoring failure |
 
 `gen-dev-tls.sh [host ...]` writes a development CA (`priv/tls/ca.pem`, for
@@ -380,7 +380,7 @@ Shared docs in [docs/](../docs/) that cover the engine:
 - [ARCHITECTURE.md](../docs/ARCHITECTURE.md): how the engine fits with the web app, and the request flow between them
 - [SYNTAX_GUIDE.md](../docs/SYNTAX_GUIDE.md): the rule language the engine parses and runs
 - [CONFIGURATION.md](../docs/CONFIGURATION.md): every setting, the engine's included, and TLS between the services
-- [ML_PLAN.md](../docs/ML_PLAN.md#the-engines-scorer-contract): the contract the engine uses to call an ML scorer, and the plan for the scoring service
+- [ML_PLAN.md](../docs/ML_PLAN.md#the-engines-scorer-contract): the contract the engine uses to call an ML scorer, and how ML scores will reach the engine with each claim instead (Phase 3)
 - [TESTING.md](../docs/TESTING.md): running the engine's tests with the rest of the system's
 
 ## License

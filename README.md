@@ -35,7 +35,7 @@ Each edition is a Git tag; `main` always holds the latest edition. To look at Ed
 
 Planned for Edition 2:
 
-- **Trained ML models:** ten models built in-house (in Python, as a separate scoring service) that score claims and providers, learning first from public Medicaid data and later from the app's own claims and BA decisions, each score with its model version and reasons, as evidence for the BA. Planned in five phases in [ML_PLAN.md](docs/ML_PLAN.md); none has started.
+- **Trained ML models:** ten models trained in-house in Python (training only: the rules engine applies their scores to each claim) that score claims and providers, learning first from public Medicaid data and later from the app's own claims and BA decisions, each score with its model version and reasons, as evidence for the BA. Planned in five phases in [ML_PLAN.md](docs/ML_PLAN.md); Phase 1 is done and Phase 2 (the first model) is under way, and the app does not use ML yet.
 - **BA review workflow:** a review queue, decisions recorded with the BA, reason and evidence, and a second BA's sign-off for a referral for investigation (built 2026-12-02/04, including a random audit sample of clean claims so BAs can see what the rules miss; see [CLAIM_REVIEW.md](docs/CLAIM_REVIEW.md)).
 - **Optional LLM helper (not decided):** the app does not need a large language model (LLM): the rules, trained models and BA review find, explain and decide without one. If one is added, it would help BAs write BA Rules from a plain-English description and look up Medicaid and CMS policy. It would not judge claims, summarise findings or draft review notes, and it would never touch a decision ([ML_PLAN.md](docs/ML_PLAN.md#the-optional-llm-step)).
 
@@ -52,7 +52,7 @@ More on each part:
 
 - [The web app](web_app/README.md), written in Elixir with Phoenix: where the code is, and a flowchart of how a batch of claims is processed
 - [The rules engine](rules_engine/README.md), written in Haskell: its modules, its API, and a flowchart of how it checks claims
-- [The ML service](ml_service/README.md), written in Python: ML Phase 1 (downloading the HHS spending data and the coverage report); no scoring service yet
+- [The ML service](ml_service/README.md), written in Python: offline training of the ML Models (the HHS data download, features, the first model and its evaluation); nothing in it runs with the app
 - [Test data](test_data/README.md): every test file, by use case
 
 ## Documentation
@@ -76,7 +76,7 @@ Testing:
 Planning:
 
 - [Claim review](docs/CLAIM_REVIEW.md): how BAs review flagged claims (queue, claim page, decisions, sign-off, reports), the random audit sample, and the logging and audit plan
-- [ML plan](docs/ML_PLAN.md): the proposed plan for the trained ML Models on the Business Rules page (data, training, scoring service), and the optional LLM step; how the engine talks to an ML scorer today, and the open issues for the planned Python scoring service
+- [ML plan](docs/ML_PLAN.md): the plan for the trained ML Models on the Business Rules page (data, training in Python, scores applied by the engine), and the optional LLM step; how the engine talks to an ML scorer today, and the open issues for the planned Python scoring service
 
 Formal statement:
 

@@ -98,7 +98,7 @@ App-wide work, not specific to claim review or ML (reviewed 2026-11-20). Items 1
 2. **The engine is silent,** and no request ID links a web app log line to the engine call it made.
 3. **The development log holds sensitive values.** At debug level the web app logs each LiveView session, including the login session token, and duplicate notices name claim IDs and files. Production's info level leaves out the session lines.
 4. **No search.** Logs are plain text. (History: done 2026-11-29, see item 3 below.)
-5. **Coming work needs more.** The scoring service must record what it produced: ML scores carry model versions in `claim_ml_results`. No LLM is planned; if the optional LLM step is ever added ([ML_PLAN.md](ML_PLAN.md#the-optional-llm-step)), its prompts and outputs need the same treatment.
+5. **Coming work needs more.** ML results must record what produced them: each score carries its model version in `claim_ml_results`. No LLM is planned; if the optional LLM step is ever added ([ML_PLAN.md](ML_PLAN.md#the-optional-llm-step)), its prompts and outputs need the same treatment.
 
 **Planned:**
 
@@ -108,4 +108,4 @@ App-wide work, not specific to claim review or ML (reviewed 2026-11-20). Items 1
 | 2 | One log line per engine request: path, status, duration and claim count, never claim contents. The web app sends its request ID with each call, and the engine logs it. | Engine and web app |
 | 3 | **Done 2026-11-29.** Keep log history: rotate the previous run's logs into `logs/previous/` instead of overwriting them. | `scripts/start.sh` |
 | 4 | **Done 2026-11-29.** Keep the development debug level, and note in the README that `logs/` holds session tokens and claim IDs and must not be shared. | README |
-| 5 | Not started: the scoring service comes in ML Phase 3. The Python service logs one line per scoring request (model versions used, duration, no claim contents). If the optional LLM step is ever added, it records each prompt, model and output with the BA Rule it concerned; it never sees claims. | `ml_service/` |
+| 5 | Not started: ML scores reach claims in ML Phase 3. Python training logs each run (model, version, data years, results); `claim_ml_results` records the model version behind every score on a claim. If the optional LLM step is ever added, it records each prompt, model and output with the BA Rule it concerned; it never sees claims. | `ml_service/` |

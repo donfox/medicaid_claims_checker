@@ -1,12 +1,13 @@
 # ml_service
 
-The Python part of Medicaid Claims Checker: training the planned ML Models
-and, later, the scoring service the rules engine calls. The plan, its phases
+The Python part of Medicaid Claims Checker: training the planned ML Models.
+Python only trains (decided 2026-12-07): it writes each provider's score and
+reasons to the database, and the rules engine applies them to each claim. The plan, its phases
 and its guardrails are in [ML_PLAN.md](../docs/ML_PLAN.md).
 
 **Status:** ML Phase 1 (data in place) done 2026-12-05; Phase 2
-(BillingPatternAnomalyModel) started 2026-12-07 with its features. There is no
-scoring service yet, so `scripts/start.sh` does not start anything here.
+(BillingPatternAnomalyModel) under way: steps 1–4 built, step 5 round 1 done.
+Nothing here runs with the app, so `scripts/start.sh` does not start anything here.
 
 ## Setup
 
@@ -73,8 +74,8 @@ ml_service/
 └── artifacts/         trained model files (out of git)
 ```
 
-Phase 3 adds `service/` (the scoring service) under `src/claims_ml/`, as
-laid out in [ML_PLAN.md](../docs/ML_PLAN.md#where-things-live). No LLM is
+There is no scoring service: Phase 3 writes scores to `ml_provider_scores`,
+and the web app and engine use them ([ML_PLAN.md](../docs/ML_PLAN.md#phase-3-scores-in-the-engine)). No LLM is
 planned; `llm/` exists only if the optional LLM step is ever added
 ([ML_PLAN.md](../docs/ML_PLAN.md#the-optional-llm-step)).
 
@@ -82,6 +83,6 @@ planned; `llm/` exists only if the optional LLM step is ever added
 
 Shared docs in [docs/](../docs/) that cover the ML work:
 
-- [ML_PLAN.md](../docs/ML_PLAN.md): the models, data, phases, guardrails and the engine's scorer contract
+- [ML_PLAN.md](../docs/ML_PLAN.md): the models, data, phases, guardrails, and how scores reach the engine
 - [DATABASE_ERD.md](../docs/DATABASE_ERD.md): `nppes_providers` and `leie_exclusions`, which Phase 1 reads
 - [CLAIM_REVIEW.md](../docs/CLAIM_REVIEW.md): the BA decisions later models will learn from

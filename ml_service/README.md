@@ -6,7 +6,7 @@ reasons to the database, and the rules engine applies them to each claim. The pl
 and its guardrails are in [ML_PLAN.md](../docs/ML_PLAN.md).
 
 **Status:** ML Phase 1 (data in place) done 2026-12-05; Phase 2
-(BillingPatternAnomalyModel) under way: steps 1–4 built, step 5 round 1 done.
+(BillingPatternAnomalyModel) under way: steps 1–4 built, version 1 saved (step 6), step 5 round 2 done.
 Nothing here runs with the app, so `scripts/start.sh` does not start anything here.
 
 ## Setup

@@ -64,6 +64,9 @@ def con(tmp_path, monkeypatch):
     monkeypatch.setattr(billing, "MIN_PEERS", 3)
     monkeypatch.setattr(billing, "MIN_LINES", 10)
     monkeypatch.setattr(billing, "MIN_MONTHS", 2)
+    monkeypatch.setattr(billing, "MIN_PAID", 100)
+    monkeypatch.setattr(billing, "MIN_PEAK_MONTHS", 3)
+    monkeypatch.setattr(billing, "MIN_PEAK_MEDIAN_PAID", 500)
     monkeypatch.setattr(billing, "MIN_CODE_PEERS", 3)
     monkeypatch.setattr(billing, "MIN_VISIT_LINES", 20)
     path = tmp_path / "spending.parquet"
@@ -106,7 +109,8 @@ def test_feature_values(con):
     assert f1["paid_vs_peers"] == pytest.approx(2.0)
     assert f1["priced_lines"] == 50
     assert f1["top_level_visit_share"] == pytest.approx(25 / 75)
-    assert f1["peak_month_ratio"] == pytest.approx(55 / 20)  # March vs median month
+    # Money by month: Jan $6,000, Feb $1,000, Mar $6,750 (median $6,000).
+    assert f1["peak_month_ratio"] == pytest.approx(6750 / 6000)
     assert f1["distinct_codes"] == 3
     assert f1["top_code_share"] == pytest.approx(50 / 85)
     assert f1["tenure_years"] == pytest.approx(10.0, abs=0.01)
@@ -123,3 +127,27 @@ def test_report_names_no_provider(con, tmp_path):
     for npi in (F1, F2, F3, G1, U1, NOT_IN_NPPES, SMALL, ORG):
         assert npi not in text
     assert "fewer than 3 peers" in text
+
+
+def test_peak_month_needs_enough_months(con, monkeypatch):
+    # Every provider here bills in 3 months: too few for a typical month.
+    monkeypatch.setattr(billing, "MIN_PEAK_MONTHS", 4)
+    billing.build(con, 2023, lookup)
+    assert all(r["peak_month_ratio"] is None for r in feature_rows(con).values())
+
+
+def test_peak_month_needs_a_real_typical_month(con, monkeypatch):
+    # F1's median month is $6,000: above this floor it gets no ratio.
+    monkeypatch.setattr(billing, "MIN_PEAK_MEDIAN_PAID", 6001)
+    billing.build(con, 2023, lookup)
+    assert feature_rows(con)[F1]["peak_month_ratio"] is None
+
+
+def test_small_payments_not_assessed(con, monkeypatch):
+    # Peers are paid $1,500 (F3, G1) to $2,000 (F2); F1 $13,750.
+    monkeypatch.setattr(billing, "MIN_PAID", 1_600)
+    billing.build(con, 2023, lookup)
+    f = feature_rows(con)
+    assert f[F3]["not_assessed"] == "paid less than $1,600"
+    # F2 is paid enough, but with F3 and G1 gone it has too few peers.
+    assert f[F2]["not_assessed"] == "fewer than 3 peers"

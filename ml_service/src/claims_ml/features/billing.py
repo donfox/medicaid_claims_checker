@@ -26,7 +26,16 @@ Features (all for one calendar year):
                       at least MIN_PRICE a line: many codes are paid $0 or
                       cents (bundled add-ons, encounter records), and dividing
                       by those made normal prices look thousands of times high.
-- peak_month_ratio    busiest month's claim lines / median active month's
+- peak_month_ratio    busiest month's money paid / median active month's;
+                      empty with fewer than MIN_PEAK_MONTHS active months or
+                      a median month paid under MIN_PEAK_MEDIAN_PAID (a month
+                      of a few dollars made a normal month look thousands of
+                      times "busier"). In money, not claim
+                      lines, since 2026-12-08: codes billed in 15-minute units
+                      made a month with a few hundred cheap lines look like a
+                      surge. Too few months leaves no "typical" month to
+                      compare with, as HHS drops a small provider's quiet
+                      months (fewer than 12 patients).
 - (not scored) top_level_visit_share: share of office visits (99202–99205,
                       99211–99215) billed at the highest level (99205, 99215);
                       empty with fewer than MIN_VISIT_LINES. Kept in the file
@@ -40,7 +49,9 @@ Features (all for one calendar year):
 - tenure_years        years from NPPES enumeration to the end of the year
 
 HHS leaves out every row with fewer than 12 patients, so small providers and
-rare codes are under-counted.
+rare codes are under-counted. A provider paid under MIN_PAID in the year is not
+assessed (since 2026-12-08): at a few thousand dollars, one odd code or month
+made the provider look extreme, and there is little money to recover.
 
 Usage:  uv run claims-ml-features [--year 2023] [--parquet PATH]
 Writes data/features/billing-<year>.parquet (one row per NPI; stays out of git)
@@ -61,8 +72,11 @@ FEATURES_DIR = DATA_DIR / "features"
 
 MIN_PEERS = 30          # assessed providers needed for a peer group
 MIN_LINES = 100         # claim lines in the year to be assessed
+MIN_PAID = 10_000       # dollars paid in the year to be assessed
 MIN_MONTHS = 3          # months with billing in the year to be assessed
 MIN_VISIT_LINES = 20    # office-visit lines needed for top_level_visit_share
+MIN_PEAK_MONTHS = 6     # active months needed for peak_month_ratio
+MIN_PEAK_MEDIAN_PAID = 1_000  # dollars in the median month needed for peak_month_ratio
 MIN_CODE_PEERS = 5      # providers billing a code in the group for a median price
 MIN_PRICE = 1.0         # dollars a line: codes with a lower peer median are not priced
 
@@ -104,11 +118,12 @@ def provider_volume(con: duckdb.DuckDBPyConnection) -> None:
     con.execute(
         f"""CREATE OR REPLACE TEMP TABLE v AS
             WITH by_month AS (
-              SELECT npi, month, sum(lines) AS lines FROM y GROUP BY npi, month
+              SELECT npi, month, sum(paid) AS paid FROM y GROUP BY npi, month
             ),
             months AS (
               SELECT npi, count(*) AS months_active,
-                     max(lines) / nullif(median(lines), 0) AS peak_month_ratio
+                     CASE WHEN count(*) >= {MIN_PEAK_MONTHS} AND median(paid) >= {MIN_PEAK_MEDIAN_PAID}
+                          THEN max(paid) / median(paid) END AS peak_month_ratio
               FROM by_month GROUP BY npi
             ),
             by_code AS (
@@ -183,6 +198,7 @@ def assess(con: duckdb.DuckDBPyConnection, year: int, valid_npis: list[str]) -> 
                      WHEN n.taxonomy IS NULL THEN 'no specialty in NPPES'
                      WHEN v.paid <= 0 THEN 'nothing paid (net)'
                      WHEN v.lines < {MIN_LINES} THEN 'fewer than {MIN_LINES} claim lines'
+                     WHEN v.paid < {MIN_PAID} THEN 'paid less than ${MIN_PAID:,}'
                      WHEN v.months_active < {MIN_MONTHS} THEN 'billed in fewer than {MIN_MONTHS} months'
                    END AS not_assessed
             FROM v LEFT JOIN nppes n USING (npi)"""

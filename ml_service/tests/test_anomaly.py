@@ -7,12 +7,12 @@ from claims_ml.models import billing_anomaly as ba
 
 TYPICAL = {
     "patients": 100.0, "lines_per_patient": 1.2, "paid_vs_peers": 1.0, "peak_month_ratio": 1.5,
-    "top_level_visit_share": 0.0, "distinct_codes": 5.0, "top_code_share": 0.5, "tenure_years": 17.0,
+    "distinct_codes": 5.0, "top_code_share": 0.5, "tenure_years": 17.0,
 }
 
 
-def provider(npi, state="FL", group="T FL", not_assessed=None, **values):
-    row = {"npi": npi, "year": 2023, "taxonomy": "T", "state": state, "peer_group": group,
+def provider(npi, state="FL", group="T person FL", not_assessed=None, **values):
+    row = {"npi": npi, "year": 2023, "taxonomy": "T", "specialty": "T person", "state": state, "peer_group": group,
            "not_assessed": not_assessed}
     return row | TYPICAL | values
 
@@ -28,7 +28,6 @@ def rows():
             paid_vs_peers=float(np.exp(rng.normal(0, 0.1))),
             peak_month_ratio=float(1.5 + rng.random() / 5),
             tenure_years=17.0 if i % 2 else 16.5,
-            top_level_visit_share=None if i % 3 else 0.0,
         ))
     out.append(provider("PRICEY", paid_vs_peers=20.0, lines_per_patient=3.0))
     out.append(provider("CHEAP", paid_vs_peers=0.05))
@@ -40,10 +39,10 @@ def rows():
 @pytest.fixture
 def built(tmp_path):
     path = tmp_path / "billing-2023.parquet"
-    cols = ["npi", "year", "taxonomy", "state", "peer_group", "not_assessed", *FEATURES]
+    cols = ["npi", "year", "taxonomy", "specialty", "state", "peer_group", "not_assessed", *FEATURES]
     c = duckdb.connect()
     c.execute(
-        "CREATE TABLE f (npi VARCHAR, year INTEGER, taxonomy VARCHAR, state VARCHAR, "
+        "CREATE TABLE f (npi VARCHAR, year INTEGER, taxonomy VARCHAR, specialty VARCHAR, state VARCHAR, "
         "peer_group VARCHAR, not_assessed VARCHAR, " + ", ".join(f"{f} DOUBLE" for f in FEATURES) + ")"
     )
     c.executemany(f"INSERT INTO f VALUES ({', '.join('?' * len(cols))})",

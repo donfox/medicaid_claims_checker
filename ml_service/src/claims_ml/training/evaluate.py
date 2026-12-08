@@ -258,19 +258,19 @@ def split_top1(con: duckdb.DuckDBPyConnection, year: int, earlier: int) -> list[
 
 def peer_medians(con: duckdb.DuckDBPyConnection, year: int) -> None:
     """Table med: (npi, feature, peer median) for the year's assessed providers, using the same
-    peers as the scores (taxonomy in state, or taxonomy nationwide for a US group)."""
+    peers as the scores (specialty in state, or specialty nationwide for a US group)."""
     parts = [
-        f"SELECT npi, taxonomy, state, peer_group LIKE '% US' AS national, '{f}' AS feature, "
+        f"SELECT npi, specialty, state, peer_group LIKE '% US' AS national, '{f}' AS feature, "
         f"{f}::DOUBLE AS v FROM f{year} WHERE not_assessed IS NULL AND {f} IS NOT NULL"
         for f in FEATURES
     ]
     con.execute(
         f"""CREATE OR REPLACE TEMP TABLE med AS
             WITH long AS ({' UNION ALL '.join(parts)}),
-            st AS (SELECT taxonomy, state, feature, median(v) AS m FROM long GROUP BY ALL),
-            us AS (SELECT taxonomy, feature, median(v) AS m FROM long GROUP BY ALL)
+            st AS (SELECT specialty, state, feature, median(v) AS m FROM long GROUP BY ALL),
+            us AS (SELECT specialty, feature, median(v) AS m FROM long GROUP BY ALL)
             SELECT l.npi, l.feature, l.v, CASE WHEN l.national THEN us.m ELSE st.m END AS peer_median
-            FROM long l JOIN st USING (taxonomy, state, feature) JOIN us USING (taxonomy, feature)"""
+            FROM long l JOIN st USING (specialty, state, feature) JOIN us USING (specialty, feature)"""
     )
 
 
@@ -344,7 +344,7 @@ def render(year: int, earlier: int, top: list[dict], names: dict, leie: dict, st
         "",
         "Reasons: the feature, the provider's value, the peer median, and how many peer spreads apart. "
         f"Baseline: its percentile under the baseline. {earlier}: its model percentile that year. "
-        "Specialties are NPPES taxonomy codes.",
+        "Peer groups read \"<NPPES taxonomy> <person or org> <state or US>\".",
         "",
         f"| # | Provider | Peer group | Paid | Patients | Reasons | Baseline | {earlier} | LEIE |",
         "|---:|---|---|---:|---:|---|---:|---:|---|",

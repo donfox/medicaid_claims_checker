@@ -2,12 +2,16 @@
 
 ML Phase 2, step 1 (docs/ML_PLAN.md): the inputs to BillingPatternAnomalyModel.
 
-A provider is a billing NPI in the HHS spending data. Its peer group is its
-NPPES taxonomy (specialty) in its NPPES state, labelled "<taxonomy> <state>";
-when that group has fewer than MIN_PEERS assessed providers, every assessed
-provider with the taxonomy nationwide, labelled "<taxonomy> US" (so a US group
-also holds providers whose own group is a state one); when that is too small
-too, the provider is not assessed. Every provider in the year's data gets a
+A provider is a billing NPI in the HHS spending data. Its specialty is its
+NPPES taxonomy plus whether it is a person or an organisation ("207Q00000X
+person"): a children's hospital and individual paediatricians share a
+taxonomy but not a billing pattern, and when they were mixed (until
+2026-12-07) all 25 top-ranked providers were organisations. Its peer group is
+its specialty in its NPPES state, labelled "<specialty> <state>"; when that
+group has fewer than MIN_PEERS assessed providers, every assessed provider
+with the specialty nationwide, labelled "<specialty> US" (so a US group also
+holds providers whose own group is a state one); when that is too small too,
+the provider is not assessed. Every provider in the year's data gets a
 row, assessed or not, and a not-assessed row says why.
 
 Features (all for one calendar year):
@@ -23,9 +27,14 @@ Features (all for one calendar year):
                       cents (bundled add-ons, encounter records), and dividing
                       by those made normal prices look thousands of times high.
 - peak_month_ratio    busiest month's claim lines / median active month's
-- top_level_visit_share  share of new- and established-patient office visits
-                      (99202–99205, 99211–99215) billed at the highest level
-                      (99205, 99215); empty with fewer than MIN_VISIT_LINES
+- (not scored) top_level_visit_share: share of office visits (99202–99205,
+                      99211–99215) billed at the highest level (99205, 99215);
+                      empty with fewer than MIN_VISIT_LINES. Kept in the file
+                      for reference, but not in FEATURES since 2026-12-07:
+                      HHS leaves out rows with fewer than 12 patients, so
+                      most providers show no top-level visits at all, the
+                      peer median is 0, and a provider with a few showed as
+                      "100% vs 0%".
 - distinct_codes      number of procedure codes billed
 - top_code_share      share of claim lines in the provider's top code
 - tenure_years        years from NPPES enumeration to the end of the year
@@ -65,7 +74,6 @@ FEATURES = [
     "lines_per_patient",
     "paid_vs_peers",
     "peak_month_ratio",
-    "top_level_visit_share",
     "distinct_codes",
     "top_code_share",
     "tenure_years",
@@ -167,6 +175,7 @@ def assess(con: duckdb.DuckDBPyConnection, year: int, valid_npis: list[str]) -> 
     con.execute(
         f"""CREATE OR REPLACE TEMP TABLE p0 AS
             SELECT v.*, n.entity_type, n.taxonomy, n.state,
+                   n.taxonomy || CASE n.entity_type WHEN 1 THEN ' person' ELSE ' org' END AS specialty,
                    date_diff('day', n.enumeration_date, DATE '{year}-12-31') / 365.25 AS tenure_years,
                    CASE
                      WHEN v.npi NOT IN (SELECT npi FROM valid) THEN 'not a valid NPI'
@@ -183,9 +192,9 @@ def assess(con: duckdb.DuckDBPyConnection, year: int, valid_npis: list[str]) -> 
             WITH sizes AS (
               SELECT npi,
                      count(*) FILTER (WHERE not_assessed IS NULL)
-                       OVER (PARTITION BY taxonomy, state) AS state_peers,
+                       OVER (PARTITION BY specialty, state) AS state_peers,
                      count(*) FILTER (WHERE not_assessed IS NULL)
-                       OVER (PARTITION BY taxonomy) AS national_peers
+                       OVER (PARTITION BY specialty) AS national_peers
               FROM p0
             )
             SELECT p0.* REPLACE (
@@ -193,8 +202,8 @@ def assess(con: duckdb.DuckDBPyConnection, year: int, valid_npis: list[str]) -> 
                           THEN 'fewer than {MIN_PEERS} peers' ELSE p0.not_assessed END AS not_assessed),
                    CASE WHEN p0.not_assessed IS NOT NULL OR s.national_peers < {MIN_PEERS} THEN NULL
                         WHEN p0.state IS NOT NULL AND s.state_peers >= {MIN_PEERS}
-                          THEN p0.taxonomy || ' ' || p0.state
-                        ELSE p0.taxonomy || ' US' END AS peer_group
+                          THEN p0.specialty || ' ' || p0.state
+                        ELSE p0.specialty || ' US' END AS peer_group
             FROM p0 JOIN sizes s USING (npi)"""
     )
 
@@ -203,34 +212,34 @@ def paid_vs_peers(con: duckdb.DuckDBPyConnection) -> None:
     """Table pv: money paid / money at the peer-group median price per line, per provider.
 
     A state group's prices come from that state's assessed providers with the
-    taxonomy; a US group's from all of them. Codes billed by fewer than
+    specialty; a US group's from all of them. Codes billed by fewer than
     MIN_CODE_PEERS of those peers, or with a median price under MIN_PRICE,
     are left out of both sides.
     """
     con.execute(
         f"""CREATE OR REPLACE TEMP TABLE pv AS
             WITH pc AS (
-              SELECT p.npi, p.taxonomy, p.state, p.peer_group LIKE '% US' AS national,
+              SELECT p.npi, p.specialty, p.state, p.peer_group LIKE '% US' AS national,
                      y.code, sum(y.lines) AS lines, sum(y.paid) AS paid
               FROM y JOIN p USING (npi)
               WHERE p.peer_group IS NOT NULL
               GROUP BY ALL
             ),
             med_state AS (
-              SELECT taxonomy, state, code, median(paid / lines) AS price
+              SELECT specialty, state, code, median(paid / lines) AS price
               FROM pc WHERE lines > 0 GROUP BY ALL HAVING count(*) >= {MIN_CODE_PEERS}
             ),
             med_us AS (
-              SELECT taxonomy, code, median(paid / lines) AS price
+              SELECT specialty, code, median(paid / lines) AS price
               FROM pc WHERE lines > 0 GROUP BY ALL HAVING count(*) >= {MIN_CODE_PEERS}
             ),
             priced AS (
               SELECT pc.npi, pc.lines, pc.paid,
                      CASE WHEN pc.national THEN mu.price ELSE ms.price END AS price
               FROM pc
-              LEFT JOIN med_state ms ON NOT pc.national AND ms.taxonomy = pc.taxonomy
+              LEFT JOIN med_state ms ON NOT pc.national AND ms.specialty = pc.specialty
                                     AND ms.state = pc.state AND ms.code = pc.code
-              LEFT JOIN med_us mu ON pc.national AND mu.taxonomy = pc.taxonomy AND mu.code = pc.code
+              LEFT JOIN med_us mu ON pc.national AND mu.specialty = pc.specialty AND mu.code = pc.code
             )
             SELECT npi,
                    sum(paid) / nullif(sum(lines * price), 0) AS paid_vs_peers,
@@ -254,11 +263,12 @@ def build(con: duckdb.DuckDBPyConnection, year: int, nppes_lookup) -> None:
     paid_vs_peers(con)
     con.execute(
         f"""CREATE OR REPLACE TEMP TABLE features AS
-            SELECT p.npi, {year} AS year, p.entity_type, p.taxonomy, p.state, p.peer_group,
+            SELECT p.npi, {year} AS year, p.entity_type, p.taxonomy, p.specialty, p.state, p.peer_group,
                    p.not_assessed, p.lines, p.paid, p.months_active, p.visit_lines,
                    coalesce(pv.priced_lines, 0) AS priced_lines,
                    p.patients, p.lines_per_patient, pv.paid_vs_peers, p.peak_month_ratio,
-                   p.top_level_visit_share, p.distinct_codes, p.top_code_share, p.tenure_years
+                   p.distinct_codes, p.top_code_share, p.tenure_years,
+                   p.top_level_visit_share
             FROM p LEFT JOIN pv USING (npi)
             ORDER BY p.npi"""
     )
@@ -289,9 +299,9 @@ def render(con: duckdb.DuckDBPyConnection, year: int, out_path: Path) -> str:
              SELECT peer_group,
                     CASE WHEN peer_group LIKE '% US'
                          THEN (SELECT count(*) FROM features a
-                               WHERE a.not_assessed IS NULL AND a.taxonomy = f.taxonomy)
+                               WHERE a.not_assessed IS NULL AND a.specialty = f.specialty)
                          ELSE count(*) END AS n
-             FROM features f WHERE peer_group IS NOT NULL GROUP BY peer_group, taxonomy
+             FROM features f WHERE peer_group IS NOT NULL GROUP BY peer_group, specialty
            )
            SELECT min(n), median(n), max(n) FROM g"""
     ).fetchone()
@@ -307,7 +317,8 @@ def render(con: duckdb.DuckDBPyConnection, year: int, out_path: Path) -> str:
         "",
         f"- {total:,} billing providers in {year}; **{assessed:,} assessed** "
         f"({pct(assessed, total)}; {pct(float(paid_assessed or 0), float(paid_all or 0))} of the money)",
-        f"- {groups:,} peer groups: {state_groups:,} specialty-and-state groups, the rest specialty "
+        f"- {groups:,} peer groups (specialty = NPPES taxonomy, person or organisation): "
+        f"{state_groups:,} specialty-and-state groups, the rest specialty "
         f"nationwide (used by {national:,} providers whose state group has fewer than {MIN_PEERS})",
         f"- Peer group size (a US group counts every assessed provider with the specialty): smallest {group_sizes[0]}, median {int(group_sizes[1] or 0)}, largest {group_sizes[2]:,}",
         "",
@@ -335,9 +346,8 @@ def render(con: duckdb.DuckDBPyConnection, year: int, out_path: Path) -> str:
         "Notes:",
         "",
         "- `patients` counts a patient once per procedure code per month, so it overstates people.",
-        f"- `top_level_visit_share` is empty for providers with fewer than {MIN_VISIT_LINES} office-visit lines, "
-        "and 0 for most of the rest: a 99205 or 99215 row with fewer than 12 patients in a month is left out "
-        "of the data. Only its high end says much.",
+        "- `top_level_visit_share` is no longer scored (kept in the file): HHS leaves out rows with fewer "
+        "than 12 patients, so most providers show no top-level visits at all.",
         "- `tenure_years` stops at about 18.6: NPPES began issuing NPIs in 2005.",
         f"- `paid_vs_peers` uses only codes that at least {MIN_CODE_PEERS} peers bill at a median of "
         f"at least ${MIN_PRICE:.0f} a line; 14% of provider-and-code pairs are paid $0.",

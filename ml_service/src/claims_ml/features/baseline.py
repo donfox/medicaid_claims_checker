@@ -6,10 +6,10 @@ Forest (step 3) is kept only if it finds something this misses.
 
 For each assessed provider and feature, the percentile is the share of its
 peers below it, counting ties as half (so a value most peers share, such as
-a top_level_visit_share of 0, sits mid-table instead of at the top). A
+a top_code_share of 1.0 for single-code specialties, sits mid-table instead of at the top). A
 feature that fewer than MIN_FEATURE_PEERS peers have a value for is not ranked. Peers
-are the assessed providers in the peer group; a "<taxonomy> US" group is
-every assessed provider with that taxonomy.
+are the assessed providers in the peer group; a "<specialty> US" group is
+every assessed provider with that specialty (taxonomy, person or org).
 
 Each feature is read in the direction that would deserve a look (DIRECTION):
 high for most, low for tenure (a new provider). A missing value has no
@@ -43,7 +43,6 @@ DIRECTION = {
     "lines_per_patient": "high",
     "paid_vs_peers": "high",
     "peak_month_ratio": "high",
-    "top_level_visit_share": "high",
     "distinct_codes": "high",
     "top_code_share": "high",
     "tenure_years": "low",
@@ -60,7 +59,7 @@ MIN_FEATURE_PEERS = 10  # peers with a value for the feature, to rank it at all
 def percentiles(con: duckdb.DuckDBPyConnection) -> None:
     """Table pct_long: (npi, feature, value, percentile, peers) for assessed providers."""
     unpivot = " UNION ALL ".join(
-        f"""SELECT npi, taxonomy, state, peer_group LIKE '% US' AS national, '{f}' AS feature,
+        f"""SELECT npi, specialty, state, peer_group LIKE '% US' AS national, '{f}' AS feature,
                    {f}::DOUBLE AS value,
                    {'-' if DIRECTION[f] == 'low' else ''}{f}::DOUBLE AS v
             FROM features WHERE not_assessed IS NULL AND {f} IS NOT NULL"""
@@ -77,12 +76,12 @@ def percentiles(con: duckdb.DuckDBPyConnection) -> None:
                      (rank() OVER u - 1 + (count(*) OVER ut - 1) / 2.0) / nullif(count(*) OVER ua - 1, 0) AS p_us,
                      count(*) OVER ua AS n_us
               FROM long
-              WINDOW s AS (PARTITION BY taxonomy, state, feature ORDER BY v),
-                     st AS (PARTITION BY taxonomy, state, feature, v),
-                     sa AS (PARTITION BY taxonomy, state, feature),
-                     u AS (PARTITION BY taxonomy, feature ORDER BY v),
-                     ut AS (PARTITION BY taxonomy, feature, v),
-                     ua AS (PARTITION BY taxonomy, feature)
+              WINDOW s AS (PARTITION BY specialty, state, feature ORDER BY v),
+                     st AS (PARTITION BY specialty, state, feature, v),
+                     sa AS (PARTITION BY specialty, state, feature),
+                     u AS (PARTITION BY specialty, feature ORDER BY v),
+                     ut AS (PARTITION BY specialty, feature, v),
+                     ua AS (PARTITION BY specialty, feature)
             )
             SELECT npi, feature, value,
                    CASE WHEN national THEN p_us ELSE p_state END AS percentile,

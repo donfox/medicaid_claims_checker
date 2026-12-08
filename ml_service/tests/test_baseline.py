@@ -6,12 +6,12 @@ from claims_ml.features.billing import FEATURES
 
 TYPICAL = {
     "patients": 100.0, "lines_per_patient": 1.5, "paid_vs_peers": 1.0, "peak_month_ratio": 1.5,
-    "top_level_visit_share": 0.0, "distinct_codes": 5.0, "top_code_share": 0.5, "tenure_years": 10.0,
+    "distinct_codes": 5.0, "top_code_share": 0.5, "tenure_years": 10.0,
 }
 
 
-def provider(npi, state="FL", group="T FL", not_assessed=None, **values):
-    row = {"npi": npi, "year": 2023, "taxonomy": "T", "state": state, "peer_group": group,
+def provider(npi, state="FL", group="T person FL", not_assessed=None, **values):
+    row = {"npi": npi, "year": 2023, "taxonomy": "T", "specialty": "T person", "state": state, "peer_group": group,
            "not_assessed": not_assessed}
     row |= TYPICAL | values
     return row
@@ -29,12 +29,12 @@ def rows():
     # NEW: the newest provider.
     out.append(provider("NEW", tenure_years=0.5))
     # GA: alone in its state, ranked against every T provider.
-    out.append(provider("GA", state="GA", group="T US", paid_vs_peers=50.0))
+    out.append(provider("GA", state="GA", group="T person US", paid_vs_peers=50.0))
     out.append(provider("OUT", not_assessed="fewer than 100 claim lines", paid_vs_peers=99.0))
-    # Only two providers have a visit share: too few to rank.
-    out[0]["top_level_visit_share"] = None
+    # Only two providers have a peak-month ratio: too few to rank.
+    out[0]["peak_month_ratio"] = None
     for r in out[2:-3]:
-        r["top_level_visit_share"] = None
+        r["peak_month_ratio"] = None
     return out
 
 
@@ -42,9 +42,9 @@ def rows():
 def con(tmp_path):
     path = tmp_path / "billing-2023.parquet"
     c = duckdb.connect()
-    cols = ["npi", "year", "taxonomy", "state", "peer_group", "not_assessed", *FEATURES]
+    cols = ["npi", "year", "taxonomy", "specialty", "state", "peer_group", "not_assessed", *FEATURES]
     c.execute(
-        "CREATE TABLE f (npi VARCHAR, year INTEGER, taxonomy VARCHAR, state VARCHAR, "
+        "CREATE TABLE f (npi VARCHAR, year INTEGER, taxonomy VARCHAR, specialty VARCHAR, state VARCHAR, "
         "peer_group VARCHAR, not_assessed VARCHAR, " + ", ".join(f"{f} DOUBLE" for f in FEATURES) + ")"
     )
     c.executemany(f"INSERT INTO f VALUES ({', '.join('?' * len(cols))})",
@@ -85,7 +85,7 @@ def test_us_group_and_exclusions(con):
     assert ga["reasons"][0]["peers"] == 24                 # all assessed T providers
     assert con.execute("SELECT count(*) FROM baseline WHERE npi = 'OUT'").fetchone()[0] == 0
     # Fewer than MIN_FEATURE_PEERS values: not ranked.
-    assert get(con, "P01")["pct_top_level_visit_share"] is None
+    assert get(con, "P01")["pct_peak_month_ratio"] is None
 
 
 def test_report_names_no_provider(con, tmp_path):

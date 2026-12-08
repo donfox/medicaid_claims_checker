@@ -12,15 +12,16 @@ def with_check_digit(base9: str) -> str:
 
 
 # Seven valid NPIs, plus one that is not an NPI.
-F1, F2, F3, G1, U1, NOT_IN_NPPES, SMALL = (with_check_digit(f"1{i:08d}") for i in range(1, 8))
+F1, F2, F3, G1, U1, NOT_IN_NPPES, SMALL, ORG = (with_check_digit(f"1{i:08d}") for i in range(1, 9))
 
 NPPES = {
     F1: (1, "T", "FL", date(2013, 12, 31)),
     F2: (1, "T", "FL", date(2020, 1, 1)),
     F3: (1, "T", "FL", date(2020, 1, 1)),
-    G1: (1, "T", "GA", date(2020, 1, 1)),  # alone in GA: falls back to "T US"
+    G1: (1, "T", "GA", date(2020, 1, 1)),  # alone in GA: falls back to "T person US"
     U1: (1, "U", "FL", date(2020, 1, 1)),  # only provider with taxonomy U
     SMALL: (1, "T", "FL", date(2020, 1, 1)),
+    ORG: (2, "T", "FL", date(2020, 1, 1)),  # same taxonomy, an organisation: not F1's peer
 }
 
 
@@ -48,6 +49,8 @@ def rows():
     for npi in (U1, NOT_IN_NPPES):
         for m in (1, 2, 3):
             add(npi, "99213", m, 10, 50.0)
+    for m in (1, 2, 3):
+        add(ORG, "99213", m, 100, 5.0)  # would pull FL's 99213 median down if it were a peer
     add(SMALL, "99213", 1, 5, 50.0)
     add(SMALL, "99213", 2, 4, 50.0)
     add("M961997600", "99213", 1, 50, 50.0)
@@ -84,9 +87,11 @@ def feature_rows(con):
 
 def test_assessment_and_peer_groups(con):
     f = feature_rows(con)
-    assert len(f) == 8  # every provider in the year gets a row
-    assert f[F1]["peer_group"] == "T FL" and f[F1]["not_assessed"] is None
-    assert f[G1]["peer_group"] == "T US"
+    assert len(f) == 9  # every provider in the year gets a row
+    assert f[F1]["peer_group"] == "T person FL" and f[F1]["not_assessed"] is None
+    assert f[G1]["peer_group"] == "T person US"
+    # The organisation is alone among T organisations: too few peers.
+    assert f[ORG]["specialty"] == "T org" and f[ORG]["not_assessed"] == "fewer than 3 peers"
     assert f[U1]["not_assessed"] == "fewer than 3 peers" and f[U1]["peer_group"] is None
     assert f[NOT_IN_NPPES]["not_assessed"] == "not in NPPES"
     assert f["M961997600"]["not_assessed"] == "not a valid NPI"
@@ -115,6 +120,6 @@ def test_us_group_prices_from_all_states(con):
 
 def test_report_names_no_provider(con, tmp_path):
     text = billing.render(con, 2023, tmp_path / "billing-2023.parquet")
-    for npi in (F1, F2, F3, G1, U1, NOT_IN_NPPES, SMALL):
+    for npi in (F1, F2, F3, G1, U1, NOT_IN_NPPES, SMALL, ORG):
         assert npi not in text
     assert "fewer than 3 peers" in text

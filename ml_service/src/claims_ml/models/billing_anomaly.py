@@ -71,7 +71,7 @@ RANK_CLIP = 0.999  # percentile cap before the inverse normal: z at most 3.09
 
 # The smallest spread used: a smaller difference never counts as large.
 # ln(1.25) for log-scale features (about 25%), 5 points for shares.
-MIN_SPREAD = {f: 0.223 for f in LOG_SCALE} | {"top_level_visit_share": 0.05, "top_code_share": 0.05}
+MIN_SPREAD = {f: 0.223 for f in LOG_SCALE} | {"top_code_share": 0.05}
 assert set(MIN_SPREAD) | RANK_FEATURES == set(FEATURES)
 
 # One model input per family: size is one input, every other feature its own.
@@ -87,7 +87,7 @@ def robust_z(con: duckdb.DuckDBPyConnection) -> None:
         x = f"ln(greatest({f}, 1e-9))" if f in LOG_SCALE else f"{f}::DOUBLE"
         sign = "-" if DIRECTION[f] == "low" else ""
         parts.append(
-            f"""SELECT npi, taxonomy, state, peer_group LIKE '% US' AS national,
+            f"""SELECT npi, specialty, state, peer_group LIKE '% US' AS national,
                        '{f}' AS feature, {sign}({x}) AS x, {MIN_SPREAD[f]} AS min_spread
                 FROM features WHERE not_assessed IS NULL AND {f} IS NOT NULL"""
         )
@@ -96,17 +96,17 @@ def robust_z(con: duckdb.DuckDBPyConnection) -> None:
     con.execute(
         f"""CREATE OR REPLACE TEMP TABLE z_long AS
             WITH long AS ({' UNION ALL '.join(parts)}),
-            st0 AS (SELECT taxonomy, state, feature, median(x) AS med, stddev_pop(x) AS sd
+            st0 AS (SELECT specialty, state, feature, median(x) AS med, stddev_pop(x) AS sd
                     FROM long GROUP BY ALL),
-            st AS (SELECT st0.taxonomy, st0.state, st0.feature, any_value(st0.med) AS med,
+            st AS (SELECT st0.specialty, st0.state, st0.feature, any_value(st0.med) AS med,
                           any_value(st0.sd) AS sd, median(abs(l.x - st0.med)) AS mad
-                   FROM st0 JOIN long l USING (taxonomy, state, feature)
+                   FROM st0 JOIN long l USING (specialty, state, feature)
                    GROUP BY ALL),
-            us0 AS (SELECT taxonomy, feature, median(x) AS med, stddev_pop(x) AS sd
+            us0 AS (SELECT specialty, feature, median(x) AS med, stddev_pop(x) AS sd
                     FROM long GROUP BY ALL),
-            us AS (SELECT us0.taxonomy, us0.feature, any_value(us0.med) AS med,
+            us AS (SELECT us0.specialty, us0.feature, any_value(us0.med) AS med,
                           any_value(us0.sd) AS sd, median(abs(l.x - us0.med)) AS mad
-                   FROM us0 JOIN long l USING (taxonomy, feature)
+                   FROM us0 JOIN long l USING (specialty, feature)
                    GROUP BY ALL),
             dev AS (
               SELECT l.npi, l.feature, l.x, l.min_spread,
@@ -114,8 +114,8 @@ def robust_z(con: duckdb.DuckDBPyConnection) -> None:
                      CASE WHEN l.national THEN us.mad ELSE st.mad END AS mad,
                      CASE WHEN l.national THEN us.sd ELSE st.sd END AS sd
               FROM long l
-              JOIN st USING (taxonomy, state, feature)
-              JOIN us USING (taxonomy, feature)
+              JOIN st USING (specialty, state, feature)
+              JOIN us USING (specialty, feature)
             )
             SELECT npi, feature,
                    greatest(0, (x - med) / greatest(coalesce(nullif(1.4826 * mad, 0), sd, 0), min_spread)) AS z

@@ -11,8 +11,8 @@ dependencies = [
 ]
 
 [project.scripts]
-claims-ml-download = "claims_ml.data.download:main"
-claims-ml-coverage = "claims_ml.data.coverage:main"
+claims-ml-download = "claims_ml.sources.download:main"
+claims-ml-coverage = "claims_ml.sources.coverage:main"
 claims-ml-features = "claims_ml.features.billing:main"
 claims-ml-baseline = "claims_ml.features.baseline:main"
 claims-ml-anomaly = "claims_ml.models.billing_anomaly:main"

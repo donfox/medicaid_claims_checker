@@ -1,4 +1,4 @@
-# ML Plan: trained models before the LLM scorer
+# ML Plan: trained models
 
 Status: **proposal, not started** (written 2026-11-07). No model, training data or Python service exists yet; only the exclusion list (`leie_exclusions`) is in place, because the ExcludedProvider rule needs it anyway. BA claim review is a separate feature, in [CLAIM_REVIEW.md](CLAIM_REVIEW.md). Each phase below ends with a review, and the next one starts only when it is approved.
 
@@ -6,7 +6,7 @@ Edition 2's rule applies throughout: **a model score is evidence for a business 
 
 ## Why trained models first
 
-The catalogue lists ten ML Models (see [The ML Models](#the-ml-models) below), all marked *Not connected* because no scoring service exists. They describe classic machine learning: functions whose limits and weights are learned from data, then frozen and versioned. A large language model (LLM) can't do that, because it sees one claim at a time and has never seen our data. So the plan is to build trained models first and add the LLM afterwards for the work it suits, which is judging a single claim's coding.
+The catalogue lists ten ML Models (see [The ML Models](#the-ml-models) below), all marked *Not connected* because no scoring service exists. They describe classic machine learning: functions whose limits and weights are learned from data, then frozen and versioned. A large language model (LLM) can't do that, because it sees one claim at a time and has never seen our data. So the plan builds trained models. No LLM scores or judges claims; an LLM is optional and limited to helping BAs (see [The optional LLM step](#the-optional-llm-step)).
 
 | Catalogue entry | Approach | In this plan |
 |---|---|---|
@@ -72,11 +72,11 @@ Python was compared with the two languages already in the app, against what thes
 | Data files of several GB | Polars, DuckDB | Explorer (built on Polars) | Weak |
 | ML principles shown in a familiar form | scikit-learn, as in most courses and texts | Less familiar | Unfamiliar |
 | No new language or service | Adds both | Yes | Yes |
-| The later LLM step | Every SDK and local-model tool | Plain HTTP works | Plain HTTP works |
+| An optional LLM step | Every SDK and local-model tool | Plain HTTP works | Plain HTTP works |
 
 **The deciding reasons:** the algorithms the plan names exist in Python and are mature, and SHAP gives the per-claim reasons that Edition 2 depends on (a BA has to see why a claim scored high). Neither Elixir nor Haskell has an equivalent today. Haskell would mean writing the algorithms from scratch; Elixir was the credible alternative, keeping the app to two languages at the cost of simpler models and hand-written explanations.
 
-**The cost** is a third service to start, test and run (`scripts/start.sh` and the test scripts start it too). It is accepted because the same service will host the later LLM step (kept apart inside it; see [The LLM step in the same service](#the-llm-step-in-the-same-service)), and because Python is the language the developer knows best.
+**The cost** is a third service to start, test and run (`scripts/start.sh` and the test scripts start it too). It is accepted because the same service would also host an LLM step if one is added (kept apart inside it; see [The optional LLM step](#the-optional-llm-step)), and because Python is the language the developer knows best.
 
 All the libraries above are open source, in line with the decision to avoid commercial services for now.
 
@@ -153,7 +153,7 @@ Before sending, the engine removes these fields from the claim JSON:
 
 The first scorer will serve the **trained ML Models** in this plan: fixed, versioned functions built here from public provider data. The current contract was designed for that kind of model (a model ID and version, a 0–1 score and top factors), so it fits them well. One point still applies: an anomaly score is not a probability, so it has to be mapped to the bands deliberately ([Phase 3](#phase-3-scoring-service-and-engine-wiring)).
 
-Calling an outside LLM through an API is a **separate, later step**. It also depends on the decision to avoid commercial services for now. When it comes, the contract raises three points:
+No LLM will score claims (decided 2026-12-07; see [The optional LLM step](#the-optional-llm-step)), so the contract only has to serve trained models. The notes below are kept in case an LLM scorer is ever reconsidered; it would raise three points:
 
 - **Scores are not calibrated.** An LLM can return a number, but it is not a probability, and the same claim can score differently from run to run. The fixed bands (0.35 / 0.80 / 0.93) assume a calibrated score.
 - **The useful output is the explanation.** The contract has no free-text field, only `top_factors`. Under Edition 2 the LLM's reasons are the evidence a BA needs, so the contract probably needs a rationale field.
@@ -174,7 +174,7 @@ Calling an outside LLM through an API is a **separate, later step**. It also dep
    - A matched `REJECT` rule produces status `REJECT` in queue `"denied"`, which goes against "the system recommends, a BA decides". `PolicyCombiner` outputs should be reworded as recommendations.
    - `Evaluator` also computes its own `overallRisk` (any `FLAG_FRAUD` = `CriticalRisk`) separately from `PolicyCombiner`. Settle on a single place where a recommendation is made.
    - `overallRisk` is what the web app uses to flag claims for review today. Since the October 2026 review, a matched `REQUIRE_REVIEW` or a risk score ≥ 70 gives `HighRisk` (before, these stayed Low or Medium and were not flagged), and `MediumRisk` is no longer produced. When ML scores join the decision, an ML band should be able to raise a claim to flagged in the same way.
-7. **Missing data.** Each rule result now has `resultUndecided` (the rule could not be checked because of missing or unusable data) and the report has `undecidedRules`. The app shows these rules as not checked. The LLM scorer will face the same question: decide whether it is told which rules could not be checked, and how it reports a claim it cannot assess because data is missing (it should not look like a low score). Each undecided result's `resultDetails` now names the missing or unusable fields, so the scorer request could pass that list along.
+7. **Missing data.** Each rule result now has `resultUndecided` (the rule could not be checked because of missing or unusable data) and the report has `undecidedRules`. The app shows these rules as not checked. The Python scorer faces the same question: decide whether it is told which rules could not be checked, and how it reports a claim it cannot assess because data is missing (it should not look like a low score). Each undecided result's `resultDetails` now names the missing or unusable fields, so the scorer request could pass that list along.
 8. **The evaluate endpoint and request contract.**
    - `/api/evaluate` does not apply the 512 KB `rulesText` limit that `/api/batch-evaluate` applies.
    - `request_id` and `tenant_id` are required and checked for blanks, then dropped. The scorer request uses `claim_id` as its `request_id`, so the caller's correlation ID never reaches the Python service.
@@ -363,7 +363,7 @@ ml_service/
 │   ├── models/         one module per catalogue ML Model
 │   ├── training/       train, evaluate, write model cards and ml_provider_scores
 │   ├── service/        FastAPI scorer implementing the engine's v1.0 contract
-│   └── llm/            the later LLM step; never imported by the code above
+│   └── llm/            the optional LLM step, if added; never imported by the code above
 ├── tests/
 ├── data/               downloaded files (out of git)
 └── artifacts/          trained model files, by version (out of git)
@@ -374,9 +374,16 @@ ml_service/
 - `.gitignore` gains `ml_service/data/` and `ml_service/artifacts/`. Model cards stay in git under `docs/models/`.
 - When the service is added, `scripts/start.sh` and `scripts/test.sh` start it too, and ARCHITECTURE and the README describe three services ([issue 10](#issues-to-resolve-before-building-the-python-service)).
 
-### The LLM step in the same service
+### The optional LLM step
 
-Decided 2026-11-29. The LLM step lives in `ml_service/`, so it shares the feature code, database access, logging and test setup, but it is kept apart from the trained models, because the two behave differently:
+**Decided 2026-12-07: an LLM is optional, and it never judges claims.** The rules, the trained models and BA review already find unusual claims, explain them and record the BA's decision. If an LLM is added later, it helps BAs beside claim review, not inside it:
+
+- **Writing BA Rules:** a BA describes a rule in plain English, the LLM drafts it in the rule language, and the BA tests and saves it. The engine runs the rule exactly as written.
+- **Looking up policy:** answering a BA's question from Medicaid manuals and CMS guidance, with links to the passages it used.
+
+It does not score claims, judge a claim's coding (the CMS code tables are Default Rules instead), summarise a claim's findings (a template does that the same way every time) or draft review notes (a BA's own note is the record of their judgement). Both uses need only rule text or published documents, never claim or patient data.
+
+If it is added (placement decided 2026-11-29), the LLM step lives in `ml_service/`, so it shares the feature code, database access, logging and test setup, but it is kept apart from the trained models, because the two behave differently:
 
 | | Trained ML models | LLM step |
 |---|---|---|
@@ -388,18 +395,18 @@ Decided 2026-11-29. The LLM step lives in `ml_service/`, so it shares the featur
 The rules that keep them apart:
 
 1. **Separate packages.** LLM code lives only in `src/claims_ml/llm/`. `models/`, `training/` and the scoring path in `service/` never import it, so no ML score can depend on an LLM.
-2. **Separate results.** An LLM opinion is stored apart from `claim_ml_results` and shown as a different kind of finding from an ML score. Each records its model and version, and for the LLM the prompt and reply too ([Logging and audit](CLAIM_REVIEW.md#logging-and-audit), item 5), so a BA never mistakes one for the other.
+2. **Separate results.** LLM output is stored apart from `claim_ml_results` and never shown as a finding on a claim. Each records its model and version, and for the LLM the prompt and reply too ([Logging and audit](CLAIM_REVIEW.md#logging-and-audit), item 5), so a BA never mistakes one for the other.
 3. **Off by default.** The LLM step runs only when configured. ML scoring works the same with it switched off or failing.
 
-With these rules the LLM step can later move to its own service if needed, for example to keep the code that sends claim data outside the machine, and its API key, in a separate process.
+With these rules the LLM step can later move to its own service if needed, for example to keep the code that calls an outside model, and its API key, in a separate process.
 
-**Still open, decided when the LLM step starts:** where the model runs. A commercial LLM API conflicts with the decision to avoid commercial services for now, and sending claims to it means sending patient details to a third party, which needs a HIPAA business associate agreement. A model running locally avoids both, with weaker models.
+**Still open, decided if the LLM step starts:** where the model runs. A commercial LLM API conflicts with the decision to avoid commercial services for now. A model running locally avoids that, with weaker models. Neither use sends claim or patient data, so no HIPAA business associate agreement is needed either way.
 
 ## Decisions needed before Phase 1
 
 1. ~~Is the HHS Medicaid Provider Spending data acceptable as the training data?~~ **Yes** (decided 2026-11-20).
 2. ~~Is the folder layout above acceptable?~~ **Yes**, as `python_ml/` (decided 2026-11-20); renamed `ml_service/` on 2026-11-29 so the folders are named by role.
-3. ~~Is the order acceptable: anomaly model first, supervised model fifth, the LLM afterwards?~~ **Yes** (decided 2026-11-20), as in [The ML Models](#the-ml-models): models 1–5 on public data, 6–8 once real claims accumulate, 9–10 once BAs have made enough decisions, the LLM step last.
+3. ~~Is the order acceptable: anomaly model first, supervised model fifth, the LLM afterwards?~~ **Yes** (decided 2026-11-20), as in [The ML Models](#the-ml-models): models 1–5 on public data, 6–8 once real claims accumulate, 9–10 once BAs have made enough decisions, the LLM step last. On 2026-12-07 the LLM step became optional and limited to helping BAs ([The optional LLM step](#the-optional-llm-step)).
 
 ## Decisions on the database
 
@@ -413,7 +420,7 @@ Decided 2026-12-01: each recommendation was accepted. Decision 3 was relaxed for
 ## Out of scope
 
 - The full, claim-level T-MSIS files and any data-use agreement.
-- The LLM scorer (it follows this plan).
+- LLM scoring or judging of claims (decided 2026-12-07).
 - Automatic retraining.
 - Schemes claims data cannot show (services never provided, medical necessity, kickbacks, stolen provider identities). They belong to investigation, member verification and records audits.
 - The future data sources listed under [Data](#data).

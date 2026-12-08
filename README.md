@@ -37,7 +37,7 @@ Planned for Edition 2:
 
 - **Trained ML models:** ten models built in-house (in Python, as a separate scoring service) that score claims and providers, learning first from public Medicaid data and later from the app's own claims and BA decisions, each score with its model version and reasons, as evidence for the BA. Planned in five phases in [ML_PLAN.md](docs/ML_PLAN.md); none has started.
 - **BA review workflow:** a review queue, decisions recorded with the BA, reason and evidence, and a second BA's sign-off for a referral for investigation (built 2026-12-02/04, including a random audit sample of clean claims so BAs can see what the rules miss; see [CLAIM_REVIEW.md](docs/CLAIM_REVIEW.md)).
-- **Advisory AI assistant:** an API connection to a large language model (LLM) that summarises a claim's findings and drafts review notes for the BA. Its output will be labelled advisory; it will not be able to change a claim's status or record a decision, and it will be used only with synthetic data.
+- **Optional LLM helper (not decided):** the app does not need a large language model (LLM): the rules, trained models and BA review find, explain and decide without one. If one is added, it would help BAs write BA Rules from a plain-English description and look up Medicaid and CMS policy. It would not judge claims, summarise findings or draft review notes, and it would never touch a decision ([ML_PLAN.md](docs/ML_PLAN.md#the-optional-llm-step)).
 
 ## Getting Started
 
@@ -76,7 +76,7 @@ Testing:
 Planning:
 
 - [Claim review](docs/CLAIM_REVIEW.md): how BAs review flagged claims (queue, claim page, decisions, sign-off, reports), the random audit sample, and the logging and audit plan
-- [ML plan](docs/ML_PLAN.md): the proposed plan for the trained ML Models on the Business Rules page (data, training, scoring service), ahead of any LLM step; how the engine talks to an ML scorer today, and the open issues for the planned Python scoring service
+- [ML plan](docs/ML_PLAN.md): the proposed plan for the trained ML Models on the Business Rules page (data, training, scoring service), and the optional LLM step; how the engine talks to an ML scorer today, and the open issues for the planned Python scoring service
 
 Formal statement:
 

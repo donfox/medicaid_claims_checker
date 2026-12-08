@@ -1,6 +1,6 @@
 # ML Plan: trained models
 
-Status: **in progress** (written 2026-11-07; status updated 2026-12-07). [Phase 1](#phase-1-data-in-place) is done: the HHS spending file is downloaded, the exclusion list (`leie_exclusions`) is loaded monthly, and the coverage report was reviewed. [Phase 2](#phase-2-billingpatternanomalymodel) is under way: the provider features (step 1), the percentile baseline (step 2) and the Isolation Forest (step 3) are built. The evaluation report (step 4) and Phases 3–5 have not started, so no ML Model is connected and the app does not use ML yet. BA claim review is a separate feature, built, described in [CLAIM_REVIEW.md](CLAIM_REVIEW.md). Each phase below ends with a review, and the next one starts only when it is approved.
+Status: **in progress** (written 2026-11-07; status updated 2026-12-07). [Phase 1](#phase-1-data-in-place) is done: the HHS spending file is downloaded, the exclusion list (`leie_exclusions`) is loaded monthly, and the coverage report was reviewed. [Phase 2](#phase-2-billingpatternanomalymodel) is under way: the provider features (step 1), the percentile baseline (step 2), the Isolation Forest (step 3) and the evaluation report (step 4) are built, and the report is waiting for your review. Step 5 onwards and Phases 3–5 have not started, so no ML Model is connected and the app does not use ML yet. BA claim review is a separate feature, built, described in [CLAIM_REVIEW.md](CLAIM_REVIEW.md). Each phase below ends with a review, and the next one starts only when it is approved.
 
 Edition 2's rule applies throughout: **a model score is evidence for a business analyst (BA), never a decision.**
 
@@ -283,6 +283,12 @@ Python reads `nppes_providers` straight from Postgres for peer groups, so nothin
    - **LEIE check:** excluded providers should rank higher than average, even though the model never saw them.
    - **Stability:** train on the earlier year and score the later one; repeat outliers matter most.
    - **Baseline vs model:** keep the Isolation Forest only if it finds something the percentiles miss.
+
+   **Built 2026-12-07:** `uv run claims-ml-evaluate --year 2023` (2022 as the earlier year). The report names real providers, so it stays in `ml_service/data/reports/`, out of git. First results, for review:
+   - **LEIE check:** weak but real for the model. Of 105 providers excluded after 2023 (recorded NPI), the model's AUC is 0.59 (95% range 0.53–0.64), the baseline's 0.54 (0.48–0.60); 4 are in the model's top 1% against 1.1 by chance. 2022 gives the same picture (0.60 vs 0.56, 138 providers). The ranges overlap, so the model is not clearly better here; exclusions are few, years late, and often not about billing.
+   - **Stability:** 2022's model scores 2023's providers almost exactly as 2023's own model does (rank correlation 0.996). Of 2022's top 1%, 44% are in 2023's top 1% again under the model and 34% under the baseline; 78% and 64% in the top 5%.
+   - **Baseline vs model:** the providers only the model puts in its top 1% repeat the next year more often than those only the baseline does (39% vs 27%), so they look like real patterns rather than noise.
+   - **Top 25:** all organisations. Organisations are 70% of assessed providers but 87% of the model's top 1%. Peer groups mix individuals and organisations with the same taxonomy, so a children's hospital is compared with individual paediatricians (332 codes vs a median of 3). Several reasons are `top_level_visit_share` "100% vs 0%": most providers show no 99205/99215 because HHS leaves out rows with fewer than 12 patients, so the peer median is 0. Both are candidates for step 5.
 5. **Iterate** on the features: expect a few rounds.
 6. **Save version 1:** the model file, its version, the data years used, and a model card; its `ml_model_versions` row starts as `candidate`.
 

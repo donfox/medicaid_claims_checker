@@ -174,10 +174,15 @@ def score(con: duckdb.DuckDBPyConnection, model: IsolationForest, npis, x) -> No
     con.unregister("raw_scores")
 
 
-def build(con: duckdb.DuckDBPyConnection, features_path: Path) -> IsolationForest:
+def prepare(con: duckdb.DuckDBPyConnection, features_path: Path) -> tuple[np.ndarray, np.ndarray]:
+    """Tables features, z_long and inputs for one year's features file; returns NPIs and inputs."""
     con.execute(f"CREATE OR REPLACE TEMP TABLE features AS SELECT * FROM read_parquet('{features_path}')")
     robust_z(con)
-    npis, x = inputs(con)
+    return inputs(con)
+
+
+def build(con: duckdb.DuckDBPyConnection, features_path: Path) -> IsolationForest:
+    npis, x = prepare(con, features_path)
     model = train(x)
     score(con, model, npis, x)
     return model

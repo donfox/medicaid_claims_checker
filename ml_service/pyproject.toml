@@ -16,6 +16,7 @@ claims-ml-coverage = "claims_ml.data.coverage:main"
 claims-ml-features = "claims_ml.features.billing:main"
 claims-ml-baseline = "claims_ml.features.baseline:main"
 claims-ml-anomaly = "claims_ml.models.billing_anomaly:main"
+claims-ml-evaluate = "claims_ml.training.evaluate:main"
 
 [build-system]
 requires = ["uv_build>=0.11.23,<0.12.0"]

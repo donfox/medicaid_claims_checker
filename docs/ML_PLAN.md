@@ -1,6 +1,6 @@
 # ML Plan: trained models
 
-Status: **proposal, not started** (written 2026-11-07). No model, training data or Python service exists yet; only the exclusion list (`leie_exclusions`) is in place, because the ExcludedProvider rule needs it anyway. BA claim review is a separate feature, in [CLAIM_REVIEW.md](CLAIM_REVIEW.md). Each phase below ends with a review, and the next one starts only when it is approved.
+Status: **in progress** (written 2026-11-07; status updated 2026-12-07). [Phase 1](#phase-1-data-in-place) is done: the HHS spending file is downloaded, the exclusion list (`leie_exclusions`) is loaded monthly, and the coverage report was reviewed. [Phase 2](#phase-2-billingpatternanomalymodel) is under way: the provider features (step 1) and the percentile baseline (step 2) are built, and the Isolation Forest (step 3) is in progress. The evaluation report (step 4) and Phases 3–5 have not started, so no ML Model is connected and the app does not use ML yet. BA claim review is a separate feature, built, described in [CLAIM_REVIEW.md](CLAIM_REVIEW.md). Each phase below ends with a review, and the next one starts only when it is approved.
 
 Edition 2's rule applies throughout: **a model score is evidence for a business analyst (BA), never a decision.**
 

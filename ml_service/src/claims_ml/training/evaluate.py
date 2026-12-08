@@ -44,8 +44,8 @@ import duckdb
 import joblib
 import numpy as np
 
-from claims_ml.data import db
-from claims_ml.data.coverage import REPORTS_DIR, pct
+from claims_ml.sources import db
+from claims_ml.sources.coverage import REPORTS_DIR, pct
 from claims_ml.features.billing import FEATURES, FEATURES_DIR
 from claims_ml.models import billing_anomaly as ba
 

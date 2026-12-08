@@ -372,7 +372,7 @@ ml_service/
 ├── pyproject.toml      dependencies, pinned (uv.lock beside it)
 ├── README.md           how to train, run the service and test
 ├── src/claims_ml/
-│   ├── data/           download the HHS files; read NPPES and the LEIE from Postgres
+│   ├── sources/        download the HHS files; read NPPES and the LEIE from Postgres
 │   ├── features/       per-provider and per-claim features (shared)
 │   ├── models/         one module per catalogue ML Model
 │   ├── training/       train, evaluate, write model cards and ml_provider_scores

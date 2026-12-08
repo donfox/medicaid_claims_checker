@@ -34,7 +34,7 @@ from pathlib import Path
 
 import duckdb
 
-from claims_ml.data.coverage import REPORTS_DIR, pct
+from claims_ml.sources.coverage import REPORTS_DIR, pct
 from claims_ml.features.billing import FEATURES, FEATURES_DIR
 
 # "high": a high value deserves a look; "low": a low one does.

@@ -3,7 +3,7 @@ from datetime import date
 import duckdb
 import pytest
 
-from claims_ml.data import coverage
+from claims_ml.sources import coverage
 from claims_ml.features import billing
 
 

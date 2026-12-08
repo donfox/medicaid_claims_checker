@@ -64,7 +64,7 @@ monthly, and this code reads that table.
 ml_service/
 ├── pyproject.toml, uv.lock, .python-version
 ├── src/claims_ml/
-│   ├── data/          download.py, coverage.py, db.py
+│   ├── sources/       download.py, coverage.py, db.py
 │   ├── features/      billing.py, baseline.py
 │   ├── models/        billing_anomaly.py
 │   └── training/      evaluate.py

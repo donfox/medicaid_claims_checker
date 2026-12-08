@@ -4,7 +4,7 @@ import duckdb
 import psycopg
 import pytest
 
-from claims_ml.data import coverage
+from claims_ml.sources import coverage
 
 
 def with_check_digit(base9: str) -> str:

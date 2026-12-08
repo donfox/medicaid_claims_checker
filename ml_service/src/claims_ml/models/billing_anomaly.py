@@ -49,8 +49,8 @@ import sklearn
 from scipy.special import ndtri
 from sklearn.ensemble import IsolationForest
 
-from claims_ml.data.coverage import REPORTS_DIR, pct
-from claims_ml.data.download import DATA_DIR
+from claims_ml.sources.coverage import REPORTS_DIR, pct
+from claims_ml.sources.download import DATA_DIR
 
 from claims_ml.features import baseline
 from claims_ml.features.baseline import DIRECTION, FAMILY

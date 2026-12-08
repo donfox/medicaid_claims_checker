@@ -53,9 +53,9 @@ from pathlib import Path
 
 import duckdb
 
-from claims_ml.data import db
-from claims_ml.data.coverage import HAS_BILLING, REPORTS_DIR, npi_valid, open_spending, pct, usd
-from claims_ml.data.download import DATA_DIR, TARGET
+from claims_ml.sources import db
+from claims_ml.sources.coverage import HAS_BILLING, REPORTS_DIR, npi_valid, open_spending, pct, usd
+from claims_ml.sources.download import DATA_DIR, TARGET
 
 FEATURES_DIR = DATA_DIR / "features"
 

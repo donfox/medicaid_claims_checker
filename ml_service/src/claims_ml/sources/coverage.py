@@ -20,8 +20,8 @@ from pathlib import Path
 
 import duckdb
 
-from claims_ml.data import db
-from claims_ml.data.download import DATA_DIR, TARGET
+from claims_ml.sources import db
+from claims_ml.sources.download import DATA_DIR, TARGET
 
 REPORTS_DIR = DATA_DIR / "reports"
 

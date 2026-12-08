@@ -170,6 +170,22 @@ erDiagram
         utc_datetime updated_at
     }
 
+    ml_model_versions {
+        bigint id PK
+        string model_name "NOT NULL, catalogue name"
+        integer version "NOT NULL, > 0, unique with model_name"
+        string status "NOT NULL, default candidate"
+        integer_array data_years "NOT NULL"
+        date trained_on "NOT NULL"
+        string artifact "NOT NULL"
+        string artifact_sha256 "NOT NULL"
+        string model_card "NOT NULL"
+        jsonb settings "NOT NULL, default {}"
+        jsonb results "NOT NULL, default {}"
+        utc_datetime inserted_at
+        utc_datetime updated_at
+    }
+
     nppes_refresh_config {
         bigint id PK
         boolean auto_refresh "NOT NULL, default true"
@@ -362,6 +378,15 @@ are listed with status `Not connected` and never run. ML Models have none.
   used by the `PossibleExcludedProvider` rule to ask for review.
 - **`leie_refresh_config`**: one row: the LEIE download address, refresh
   interval (default 30 days) and the last refresh's time, status and row count.
+- **`ml_model_versions`**: one row per trained version of an ML Model
+  ([ML_PLAN.md](ML_PLAN.md#storage-and-database)), written by Python training
+  as `candidate`. `status` is `candidate`, `active` or `retired`, and only one
+  version of a model may be `active` (a partial unique index). `artifact` is
+  the model file in `ml_service/artifacts/` (out of git) with its SHA-256;
+  `model_card` the card in git (`docs/models/`). `settings` holds what is
+  needed to rebuild it (input files and their hashes, seed, library versions,
+  every setting) and `results` the evaluation's aggregate numbers; neither
+  names a provider. Nothing in the web app reads it yet.
 
 ### Accounts and settings
 

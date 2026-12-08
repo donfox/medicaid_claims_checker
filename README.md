@@ -76,7 +76,8 @@ Testing:
 Planning:
 
 - [Claim review](docs/CLAIM_REVIEW.md): how BAs review flagged claims (queue, claim page, decisions, sign-off, reports), the random audit sample, and the logging and audit plan
-- [ML plan](docs/ML_PLAN.md): the plan for the trained ML Models on the Business Rules page (data, training in Python, scores applied by the engine), and the optional LLM step; how the engine talks to an ML scorer today, and the open issues for the planned Python scoring service
+- [ML plan](docs/ML_PLAN.md): the plan for the trained ML Models on the Business Rules page (data, training in Python, scores applied by the engine), and the optional LLM step; how the engine talks to an ML scorer today, and the engine's open issues on the ML path
+- [Model cards](docs/models/): one per saved ML Model version (data, inputs, evaluation, known limits, review status)
 
 Formal statement:
 

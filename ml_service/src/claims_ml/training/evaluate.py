@@ -34,10 +34,13 @@ shared outside the development environment.
 Usage:  uv run claims-ml-evaluate [--year 2023] [--earlier 2022]
 Needs, for both years, the features, baseline and anomaly files and the
 model file (claims-ml-features, -baseline, -anomaly). Reads NPPES names and
-the LEIE from Postgres. Writes data/reports/evaluation-<year>.md.
+the LEIE from Postgres. Writes data/reports/evaluation-<year>.md (names providers) and
+evaluation-<year>.json (aggregate numbers only, for the version record).
 """
 
 import argparse
+import json
+import math
 from datetime import date
 
 import duckdb
@@ -410,6 +413,29 @@ def render(year: int, earlier: int, top: list[dict], names: dict, leie: dict, st
     return "\n".join(out)
 
 
+def summary(year: int, earlier: int, top: list[dict], leie: dict, stab: dict, split: list[tuple]) -> dict:
+    """The report's numbers, without any provider: for ml_model_versions.results."""
+    def clean(x):
+        if isinstance(x, float):
+            return None if math.isnan(x) else round(x, 4)
+        if isinstance(x, dict):
+            return {k: clean(v) for k, v in x.items()}
+        if isinstance(x, (list, tuple)):
+            return [clean(v) for v in x]
+        return x
+
+    return clean({
+        "year": year,
+        "earlier_year": earlier,
+        "top_n": {"providers": len(top),
+                  "organisations": sum(1 for p in top if p["entity_type"] == 2),
+                  "on_leie": sum(1 for p in top if p["leie_date"] is not None)},
+        "leie": {str(y): {label: c for label, c in checks} for y, checks in leie.items()},
+        "stability": stab,
+        "top1_split": {part: {"providers": n, "excluded_later": e, "repeat": r} for part, n, e, r in split},
+    })
+
+
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description="Evaluate BillingPatternAnomalyModel (Phase 2, step 4)")
     parser.add_argument("--year", type=int, default=2023)
@@ -446,7 +472,10 @@ def main(argv: list[str] | None = None) -> None:
     REPORTS_DIR.mkdir(parents=True, exist_ok=True)
     path = REPORTS_DIR / f"evaluation-{args.year}.md"
     path.write_text(report)
+    numbers = REPORTS_DIR / f"evaluation-{args.year}.json"
+    numbers.write_text(json.dumps(summary(args.year, earlier, top, leie, stab, split), indent=2) + "\n")
     print(f"Report: {path}  (names real providers: local only)")
+    print(f"Numbers: {numbers}  (no provider named)")
 
 
 if __name__ == "__main__":

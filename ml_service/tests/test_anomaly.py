@@ -6,7 +6,7 @@ from claims_ml.features.billing import FEATURES
 from claims_ml.models import billing_anomaly as ba
 
 TYPICAL = {
-    "patients": 100.0, "lines_per_patient": 1.2, "paid_vs_peers": 1.0, "peak_month_ratio": 1.5,
+    "patients": 100.0, "lines_vs_peers": 1.2, "paid_vs_peers": 1.0, "max_code_price_ratio": 1.0, "peak_month_ratio": 1.5,
     "distinct_codes": 5.0, "top_code_share": 0.5, "tenure_years": 17.0,
 }
 
@@ -24,12 +24,14 @@ def rows():
         out.append(provider(
             f"P{i:03d}",
             patients=float(rng.integers(80, 120)),
-            lines_per_patient=1.2,  # all the same: MAD 0, spread falls to the floor
+            lines_vs_peers=1.2,  # all the same: MAD 0, spread falls to the floor
             paid_vs_peers=float(np.exp(rng.normal(0, 0.1))),
+            max_code_price_ratio=float(np.exp(rng.normal(0, 0.1))),
             peak_month_ratio=float(1.5 + rng.random() / 5),
             tenure_years=17.0 if i % 2 else 16.5,
         ))
-    out.append(provider("PRICEY", paid_vs_peers=20.0, lines_per_patient=3.0))
+    out.append(provider("PRICEY", paid_vs_peers=20.0, max_code_price_ratio=8.0, lines_vs_peers=3.0))
+    out.append(provider("ONECODE", max_code_price_ratio=12.0))  # average price normal
     out.append(provider("CHEAP", paid_vs_peers=0.05))
     out.append(provider("NEW", tenure_years=0.5))
     out.append(provider("OUT", not_assessed="fewer than 100 claim lines", paid_vs_peers=99.0))
@@ -62,15 +64,19 @@ def test_inputs(built):
     con, _, _ = built
     pricey, cheap, new = get(con, "PRICEY"), get(con, "CHEAP"), get(con, "NEW")
     # The floor: 3.0 vs every peer at 1.2 is ln(2.5)/0.223 spreads, not infinite.
-    assert pricey["z_lines_per_patient"] == pytest.approx(np.log(3.0 / 1.2) / 0.223, rel=1e-3)
-    assert pricey["z_paid_vs_peers"] > 10
+    assert pricey["z_lines_vs_peers"] == pytest.approx(np.log(3.0 / 1.2) / 0.223, rel=1e-3)
+    # Price counts once: the larger of paid_vs_peers and max_code_price_ratio.
+    assert pricey["z_price"] == pytest.approx(np.log(20.0) / 0.223, rel=0.05)
+    onecode = get(con, "ONECODE")
+    assert onecode["z_price"] > 10
+    assert [r["feature"] for r in onecode["reasons"]] == ["max_code_price_ratio"]
     # Low prices are not unusual here.
-    assert cheap["z_paid_vs_peers"] == 0
+    assert cheap["z_price"] == 0
     # Tenure by rank: the newest is capped near 3.09, however new.
     assert new["z_tenure_years"] == pytest.approx(3.09, abs=0.01)
     assert get(con, "P001")["z_tenure_years"] < 1
     assert con.execute("SELECT count(*) FROM anomaly WHERE npi = 'OUT'").fetchone()[0] == 0
-    assert [r["feature"] for r in pricey["reasons"]] == ["paid_vs_peers", "lines_per_patient"]
+    assert [r["feature"] for r in pricey["reasons"]] == ["paid_vs_peers", "max_code_price_ratio", "lines_vs_peers"]
 
 
 def test_scores(built):

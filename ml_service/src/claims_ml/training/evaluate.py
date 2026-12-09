@@ -305,7 +305,7 @@ def fmt_value(feature: str, v: float | None) -> str:
         return "–"
     if feature.endswith("_share"):
         return f"{100 * v:.0f}%"
-    if feature == "paid_vs_peers":
+    if feature in ("paid_vs_peers", "max_code_price_ratio", "lines_vs_peers"):
         return f"{v:.1f}×"
     if feature == "tenure_years":
         return f"{v:.1f} y"

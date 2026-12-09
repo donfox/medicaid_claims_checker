@@ -40,8 +40,9 @@ from claims_ml.features.billing import FEATURES, FEATURES_DIR
 # "high": a high value deserves a look; "low": a low one does.
 DIRECTION = {
     "patients": "high",
-    "lines_per_patient": "high",
+    "lines_vs_peers": "high",
     "paid_vs_peers": "high",
+    "max_code_price_ratio": "high",
     "peak_month_ratio": "high",
     "distinct_codes": "high",
     "top_code_share": "high",
@@ -50,7 +51,8 @@ DIRECTION = {
 assert set(DIRECTION) == set(FEATURES)
 
 # Features that measure the same thing count once in baseline_score.
-FAMILY = {f: f for f in FEATURES} | {"patients": "size", "distinct_codes": "size"}
+FAMILY = {f: f for f in FEATURES} | {"patients": "size", "distinct_codes": "size",
+                                     "paid_vs_peers": "price", "max_code_price_ratio": "price"}
 
 REASON_PERCENTILE = 0.95
 MIN_FEATURE_PEERS = 10  # peers with a value for the feature, to rank it at all

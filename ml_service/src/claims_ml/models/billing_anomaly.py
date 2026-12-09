@@ -22,7 +22,7 @@ Inputs, for each assessed provider:
 - Read in the baseline's direction and cut at 0: a low price or an old
   provider is not unusual here, only the end that deserves a look.
 - patients and distinct_codes count once, as "size" (their larger z-score),
-  as in the baseline.
+  as in the baseline; so do paid_vs_peers and max_code_price_ratio, as "price".
 - A missing value (no visit share, no priced codes) is 0: like the peers.
 
 The Isolation Forest (scikit-learn, fixed seed) isolates providers with an
@@ -63,7 +63,8 @@ SEED = 20261207
 N_TREES = 300
 REASON_Z = 3.0
 
-LOG_SCALE = {"patients", "lines_per_patient", "paid_vs_peers", "peak_month_ratio", "distinct_codes"}
+LOG_SCALE = {"patients", "lines_vs_peers", "paid_vs_peers", "max_code_price_ratio",
+             "peak_month_ratio", "distinct_codes"}
 
 # Compared by rank within the peer group, not by distance (see above).
 RANK_FEATURES = {"tenure_years"}
@@ -74,7 +75,7 @@ RANK_CLIP = 0.999  # percentile cap before the inverse normal: z at most 3.09
 MIN_SPREAD = {f: 0.223 for f in LOG_SCALE} | {"top_code_share": 0.05}
 assert set(MIN_SPREAD) | RANK_FEATURES == set(FEATURES)
 
-# One model input per family: size is one input, every other feature its own.
+# One model input per family: size and price are one input each, every other feature its own.
 INPUTS = list(dict.fromkeys(FAMILY[f] for f in FEATURES))
 
 

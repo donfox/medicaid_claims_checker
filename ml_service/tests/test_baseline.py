@@ -5,7 +5,7 @@ from claims_ml.features import baseline
 from claims_ml.features.billing import FEATURES
 
 TYPICAL = {
-    "patients": 100.0, "lines_per_patient": 1.5, "paid_vs_peers": 1.0, "peak_month_ratio": 1.5,
+    "patients": 100.0, "lines_vs_peers": 1.5, "paid_vs_peers": 1.0, "max_code_price_ratio": 1.0, "peak_month_ratio": 1.5,
     "distinct_codes": 5.0, "top_code_share": 0.5, "tenure_years": 10.0,
 }
 

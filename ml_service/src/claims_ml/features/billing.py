@@ -19,13 +19,31 @@ Features (all for one calendar year):
 - patients            sum of TOTAL_PATIENTS. The data counts patients per
                       procedure code per month, so one patient seen in two
                       months or for two codes counts twice.
-- lines_per_patient   claim lines / patients
-- paid_vs_peers       money paid / what the peer-group median price per claim
-                      line would have paid for the same codes (1.0 = typical).
-                      Only codes that MIN_CODE_PEERS peers bill, at a median of
-                      at least MIN_PRICE a line: many codes are paid $0 or
+- lines_vs_peers      claim lines / the lines its patients would have at the
+                      state's median lines per patient for each of its codes
+                      (1.0 = typical; since 2026-12-08, ML_PLAN fix 4 step B),
+                      counting every assessed provider that bills the code in
+                      the state, whatever its specialty. Codes with fewer than
+                      MIN_CODE_PEERS billers in the state are left out of both
+                      sides. 15-minute and daily codes have many lines per
+                      patient for everyone, so they no longer look unusual.
+- (not scored) lines_per_patient: claim lines / patients. Scored until
+                      2026-12-08; kept in the file for reference.
+- paid_vs_peers       money paid / what the median price per claim line in
+                      the provider's state would have paid for the same codes
+                      (1.0 = typical), counting every assessed provider that
+                      bills the code there, whatever its specialty (since
+                      2026-12-08; before, only its peer group). Only codes
+                      that MIN_CODE_PEERS providers bill in the state, at a
+                      median of at least MIN_PRICE a line: many codes are paid $0 or
                       cents (bundled add-ons, encounter records), and dividing
                       by those made normal prices look thousands of times high.
+- max_code_price_ratio  the highest price ratio among the provider's priced
+                      codes that bring in at least MAX_CODE_MIN_SHARE of its
+                      money: the code's price per line / the state's median
+                      for it (since 2026-12-08). paid_vs_peers averages over
+                      all codes, so one code billed at 12x the state's price
+                      next to normally priced ones read as 2x.
 - peak_month_ratio    busiest month's money paid / median active month's;
                       empty with fewer than MIN_PEAK_MONTHS active months or
                       a median month paid under MIN_PEAK_MEDIAN_PAID (a month
@@ -77,7 +95,8 @@ MIN_MONTHS = 3          # months with billing in the year to be assessed
 MIN_VISIT_LINES = 20    # office-visit lines needed for top_level_visit_share
 MIN_PEAK_MONTHS = 6     # active months needed for peak_month_ratio
 MIN_PEAK_MEDIAN_PAID = 1_000  # dollars in the median month needed for peak_month_ratio
-MIN_CODE_PEERS = 5      # providers billing a code in the group for a median price
+MIN_CODE_PEERS = 5      # providers billing a code in the state for a median price
+MAX_CODE_MIN_SHARE = 0.10  # share of the provider's money a code needs for max_code_price_ratio
 MIN_PRICE = 1.0         # dollars a line: codes with a lower peer median are not priced
 
 OFFICE_VISITS = ("99202", "99203", "99204", "99205", "99211", "99212", "99213", "99214", "99215")
@@ -85,8 +104,9 @@ TOP_LEVEL_VISITS = ("99205", "99215")
 
 FEATURES = [
     "patients",
-    "lines_per_patient",
+    "lines_vs_peers",
     "paid_vs_peers",
+    "max_code_price_ratio",
     "peak_month_ratio",
     "distinct_codes",
     "top_code_share",
@@ -225,42 +245,62 @@ def assess(con: duckdb.DuckDBPyConnection, year: int, valid_npis: list[str]) -> 
 
 
 def paid_vs_peers(con: duckdb.DuckDBPyConnection) -> None:
-    """Table pv: money paid / money at the peer-group median price per line, per provider.
+    """Table pv: paid_vs_peers and max_code_price_ratio, per provider.
 
-    A state group's prices come from that state's assessed providers with the
-    specialty; a US group's from all of them. Codes billed by fewer than
-    MIN_CODE_PEERS of those peers, or with a median price under MIN_PRICE,
-    are left out of both sides.
+    paid_vs_peers is money paid / money at the state's median price per line.
+
+    Since 2026-12-08 (ML_PLAN fix 4, step A) a code's price is compared with
+    every assessed provider billing that code in the same state, whatever
+    their specialty: state Medicaid programs set rates by code, and specialty
+    peers missed providers billing outside their NPPES taxonomy. There is no
+    nationwide fallback: a code with fewer than MIN_CODE_PEERS billers in the
+    state (a territory, a rare code), or a median price under MIN_PRICE, is
+    left out of both sides; a provider with no priced code has no value.
     """
     con.execute(
         f"""CREATE OR REPLACE TEMP TABLE pv AS
             WITH pc AS (
-              SELECT p.npi, p.specialty, p.state, p.peer_group LIKE '% US' AS national,
-                     y.code, sum(y.lines) AS lines, sum(y.paid) AS paid
+              SELECT p.npi, p.state, y.code, sum(y.lines) AS lines, sum(y.paid) AS paid
               FROM y JOIN p USING (npi)
-              WHERE p.peer_group IS NOT NULL
+              WHERE p.peer_group IS NOT NULL AND p.state IS NOT NULL
               GROUP BY ALL
             ),
-            med_state AS (
-              SELECT specialty, state, code, median(paid / lines) AS price
+            med AS (
+              SELECT state, code, median(paid / lines) AS price
               FROM pc WHERE lines > 0 GROUP BY ALL HAVING count(*) >= {MIN_CODE_PEERS}
             ),
-            med_us AS (
-              SELECT specialty, code, median(paid / lines) AS price
-              FROM pc WHERE lines > 0 GROUP BY ALL HAVING count(*) >= {MIN_CODE_PEERS}
-            ),
+            total AS (SELECT npi, sum(paid) AS paid FROM pc GROUP BY npi),
             priced AS (
-              SELECT pc.npi, pc.lines, pc.paid,
-                     CASE WHEN pc.national THEN mu.price ELSE ms.price END AS price
-              FROM pc
-              LEFT JOIN med_state ms ON NOT pc.national AND ms.specialty = pc.specialty
-                                    AND ms.state = pc.state AND ms.code = pc.code
-              LEFT JOIN med_us mu ON pc.national AND mu.specialty = pc.specialty AND mu.code = pc.code
+              SELECT pc.npi, pc.lines, pc.paid, med.price, total.paid AS total_paid
+              FROM pc JOIN med USING (state, code) JOIN total USING (npi)
             )
             SELECT npi,
                    sum(paid) / nullif(sum(lines * price), 0) AS paid_vs_peers,
+                   max(paid / (lines * price))
+                     FILTER (WHERE lines > 0 AND paid >= {MAX_CODE_MIN_SHARE} * total_paid) AS max_code_price_ratio,
                    sum(lines) AS priced_lines
             FROM priced WHERE price >= {MIN_PRICE}
+            GROUP BY npi"""
+    )
+
+
+def lines_vs_peers(con: duckdb.DuckDBPyConnection) -> None:
+    """Table lv: claim lines / lines expected from the state's median lines per patient per code."""
+    con.execute(
+        f"""CREATE OR REPLACE TEMP TABLE lv AS
+            WITH pc AS (
+              SELECT p.npi, p.state, y.code, sum(y.lines) AS lines, sum(y.patients) AS patients
+              FROM y JOIN p USING (npi)
+              WHERE p.peer_group IS NOT NULL AND p.state IS NOT NULL
+              GROUP BY ALL
+            ),
+            med AS (
+              SELECT state, code, median(lines / patients) AS lpp
+              FROM pc WHERE patients > 0 GROUP BY ALL HAVING count(*) >= {MIN_CODE_PEERS}
+            )
+            SELECT npi, sum(lines) / nullif(sum(patients * lpp), 0) AS lines_vs_peers
+            FROM pc JOIN med USING (state, code)
+            WHERE patients > 0
             GROUP BY npi"""
     )
 
@@ -277,15 +317,16 @@ def build(con: duckdb.DuckDBPyConnection, year: int, nppes_lookup) -> None:
     load_nppes(con, nppes_lookup(valid))
     assess(con, year, valid)
     paid_vs_peers(con)
+    lines_vs_peers(con)
     con.execute(
         f"""CREATE OR REPLACE TEMP TABLE features AS
             SELECT p.npi, {year} AS year, p.entity_type, p.taxonomy, p.specialty, p.state, p.peer_group,
                    p.not_assessed, p.lines, p.paid, p.months_active, p.visit_lines,
                    coalesce(pv.priced_lines, 0) AS priced_lines,
-                   p.patients, p.lines_per_patient, pv.paid_vs_peers, p.peak_month_ratio,
+                   p.patients, lv.lines_vs_peers, p.lines_per_patient, pv.paid_vs_peers, pv.max_code_price_ratio, p.peak_month_ratio,
                    p.distinct_codes, p.top_code_share, p.tenure_years,
                    p.top_level_visit_share
-            FROM p LEFT JOIN pv USING (npi)
+            FROM p LEFT JOIN pv USING (npi) LEFT JOIN lv USING (npi)
             ORDER BY p.npi"""
     )
 

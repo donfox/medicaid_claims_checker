@@ -12,7 +12,9 @@ def with_check_digit(base9: str) -> str:
 
 
 # Seven valid NPIs, plus one that is not an NPI.
-F1, F2, F3, G1, U1, NOT_IN_NPPES, SMALL, ORG = (with_check_digit(f"1{i:08d}") for i in range(1, 9))
+F1, F2, F3, G1, U1, NOT_IN_NPPES, SMALL, ORG, W1, W2, W3 = (
+    with_check_digit(f"1{i:08d}") for i in range(1, 12)
+)
 
 NPPES = {
     F1: (1, "T", "FL", date(2013, 12, 31)),
@@ -22,6 +24,9 @@ NPPES = {
     U1: (1, "U", "FL", date(2020, 1, 1)),  # only provider with taxonomy U
     SMALL: (1, "T", "FL", date(2020, 1, 1)),
     ORG: (2, "T", "FL", date(2020, 1, 1)),  # same taxonomy, an organisation: not F1's peer
+    W1: (1, "W", "FL", date(2020, 1, 1)),  # another specialty billing 99213 in FL
+    W2: (1, "W", "FL", date(2020, 1, 1)),
+    W3: (1, "W", "FL", date(2020, 1, 1)),
 }
 
 
@@ -49,6 +54,9 @@ def rows():
     for npi in (U1, NOT_IN_NPPES):
         for m in (1, 2, 3):
             add(npi, "99213", m, 10, 50.0)
+    for npi in (W1, W2, W3):
+        for m in (1, 2, 3):
+            add(npi, "99213", m, 10, 80.0)
     for m in (1, 2, 3):
         add(ORG, "99213", m, 100, 5.0)  # would pull FL's 99213 median down if it were a peer
     add(SMALL, "99213", 1, 5, 50.0)
@@ -90,7 +98,7 @@ def feature_rows(con):
 
 def test_assessment_and_peer_groups(con):
     f = feature_rows(con)
-    assert len(f) == 9  # every provider in the year gets a row
+    assert len(f) == 12  # every provider in the year gets a row
     assert f[F1]["peer_group"] == "T person FL" and f[F1]["not_assessed"] is None
     assert f[G1]["peer_group"] == "T person US"
     # The organisation is alone among T organisations: too few peers.
@@ -104,10 +112,13 @@ def test_assessment_and_peer_groups(con):
 def test_feature_values(con):
     f1 = feature_rows(con)[F1]
     assert f1["year"] == 2023 and f1["lines"] == 85  # 2022 row left out
-    # Only 99213 is priced (X's median is under $1; 99215 has one biller):
-    # F1 paid $100 a line where FL peers' median is $50.
-    assert f1["paid_vs_peers"] == pytest.approx(2.0)
+    # Only 99213 is priced (X's median is under $1; 99215 has one biller).
+    # FL's 99213 billers, any specialty: F1 $100, F2 $50, F3 $50, W1-W3 $80;
+    # median $80. (Against its T peers alone it would be $50, a ratio of 2.)
+    assert f1["paid_vs_peers"] == pytest.approx(100 / 80)
     assert f1["priced_lines"] == 50
+    # 99213 brings 36% of F1's money ($5,000 of $13,750): its own ratio counts.
+    assert f1["max_code_price_ratio"] == pytest.approx(100 / 80)
     assert f1["top_level_visit_share"] == pytest.approx(25 / 75)
     # Money by month: Jan $6,000, Feb $1,000, Mar $6,750 (median $6,000).
     assert f1["peak_month_ratio"] == pytest.approx(6750 / 6000)
@@ -115,11 +126,18 @@ def test_feature_values(con):
     assert f1["top_code_share"] == pytest.approx(50 / 85)
     assert f1["tenure_years"] == pytest.approx(10.0, abs=0.01)
     assert f1["lines_per_patient"] == pytest.approx(85 / 60)
+    # By code, in FL: 99213's median is 30 lines per 36 patients (F2, F3, W1-W3),
+    # X's the same (F2, F3); 99215 has one biller and is left out. F1 has
+    # 60 lines on those codes where its 48 patients would have 40.
+    assert f1["lines_vs_peers"] == pytest.approx(60 / 40)
+    assert feature_rows(con)[G1]["lines_vs_peers"] is None  # alone in GA
 
 
-def test_us_group_prices_from_all_states(con):
-    # G1 is priced against every assessed T provider (F1, F2, F3, G1), median $50.
-    assert feature_rows(con)[G1]["paid_vs_peers"] == pytest.approx(1.0)
+def test_no_price_without_enough_billers_in_the_state(con):
+    # G1 is alone in GA: its peer group is national, but prices are by state.
+    g1 = feature_rows(con)[G1]
+    assert g1["peer_group"] == "T person US"
+    assert g1["paid_vs_peers"] is None and g1["priced_lines"] == 0
 
 
 def test_report_names_no_provider(con, tmp_path):
@@ -151,3 +169,12 @@ def test_small_payments_not_assessed(con, monkeypatch):
     assert f[F3]["not_assessed"] == "paid less than $1,600"
     # F2 is paid enough, but with F3 and G1 gone it has too few peers.
     assert f[F2]["not_assessed"] == "fewer than 3 peers"
+
+
+def test_max_code_price_ignores_minor_codes(con, monkeypatch):
+    # With a 50% minimum, F1's 99213 (36% of its money) is too minor to count.
+    monkeypatch.setattr(billing, "MAX_CODE_MIN_SHARE", 0.5)
+    billing.build(con, 2023, lookup)
+    f1 = feature_rows(con)[F1]
+    assert f1["max_code_price_ratio"] is None
+    assert f1["paid_vs_peers"] == pytest.approx(100 / 80)
